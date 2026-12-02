@@ -7,7 +7,7 @@
     0.22,
     0.18
   ],
-  "item_response_probs": [
+  "stressor_utterance_probs": [
     [
       0.82,
       0.91,

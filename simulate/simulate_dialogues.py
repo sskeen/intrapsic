@@ -47,7 +47,7 @@ TOTAL_QUERIES_EXAMPLE = 1000
 # INDICATOR CONTEXT FRAGMENTS
 # =============================================================================
 # Each indicator maps to 3 fragment variants for variety.
-# These are probabilistically included based on item-response probabilities.
+# These are probabilistically included based on stressor-utterance probabilities.
 #
 # NOTE: These are LOREM IPSUM PLACEHOLDERS.
 # Replace with actual content before production use.
@@ -164,7 +164,7 @@ class LCAConfig(NamedTuple):
     """Configuration container for LCA-derived persona generation."""
     k: int
     proportions: np.ndarray
-    item_probs: np.ndarray
+    stressor_probs: np.ndarray  # P(stressor utterance | class)
     indicators: list
 
 
@@ -177,7 +177,7 @@ class Persona:
     gender: str
     class_index: int
     class_proportion: float
-    indicator_probs: dict  # {indicator_name: probability}
+    stressor_probs: dict  # {stressor_name: P(utterance | class)}
 
 
 @dataclass
@@ -234,24 +234,24 @@ def load_lca_config(filepath: Path) -> LCAConfig:
         config = json.load(f)
 
     # Validate required fields
-    required = ['k', 'proportions', 'item_response_probs', 'indicators']
+    required = ['k', 'proportions', 'stressor_utterance_probs', 'indicators']
     missing = [f for f in required if f not in config]
     if missing:
         raise ValueError(f"LCA config missing required fields: {missing}")
 
     k = config['k']
     proportions = np.array(config['proportions'])
-    item_probs = np.array(config['item_response_probs'])
+    stressor_probs = np.array(config['stressor_utterance_probs'])
     indicators = config['indicators']
 
     # Validate dimensions
     if len(proportions) != k:
         raise ValueError(f"proportions length ({len(proportions)}) != k ({k})")
-    if item_probs.shape[0] != k:
-        raise ValueError(f"item_response_probs rows ({item_probs.shape[0]}) != k ({k})")
-    if item_probs.shape[1] != len(indicators):
+    if stressor_probs.shape[0] != k:
+        raise ValueError(f"stressor_utterance_probs rows ({stressor_probs.shape[0]}) != k ({k})")
+    if stressor_probs.shape[1] != len(indicators):
         raise ValueError(
-            f"item_response_probs cols ({item_probs.shape[1]}) != "
+            f"stressor_utterance_probs cols ({stressor_probs.shape[1]}) != "
             f"indicators length ({len(indicators)})"
         )
 
@@ -259,7 +259,7 @@ def load_lca_config(filepath: Path) -> LCAConfig:
     if not np.isclose(proportions.sum(), 1.0, atol=0.01):
         raise ValueError(f"proportions must sum to 1.0, got {proportions.sum():.4f}")
 
-    return LCAConfig(k=k, proportions=proportions, item_probs=item_probs, indicators=indicators)
+    return LCAConfig(k=k, proportions=proportions, stressor_probs=stressor_probs, indicators=indicators)
 
 
 # =============================================================================
@@ -270,8 +270,8 @@ def generate_personas_from_lca(lca_config: LCAConfig) -> list:
     """Generate K personas from LCA configuration."""
     personas = []
     for class_idx in range(lca_config.k):
-        indicator_probs = {
-            ind: float(lca_config.item_probs[class_idx, i])
+        stressor_probs = {
+            ind: float(lca_config.stressor_probs[class_idx, i])
             for i, ind in enumerate(lca_config.indicators)
         }
 
@@ -282,7 +282,7 @@ def generate_personas_from_lca(lca_config: LCAConfig) -> list:
             gender=PLACEHOLDER_GENDERS[class_idx % len(PLACEHOLDER_GENDERS)],
             class_index=class_idx,
             class_proportion=float(lca_config.proportions[class_idx]),
-            indicator_probs=indicator_probs,
+            stressor_probs=stressor_probs,
         )
         personas.append(persona)
 
@@ -294,11 +294,11 @@ def generate_persona_context(
     indicator_fragments: dict,
     rng: random.Random,
 ) -> PersonaContext:
-    """Generate persona context by probabilistically including indicator fragments."""
+    """Generate persona context by probabilistically including stressor fragments."""
     included = []
     fragments = []
 
-    for indicator, prob in persona.indicator_probs.items():
+    for indicator, prob in persona.stressor_probs.items():
         if indicator not in indicator_fragments:
             continue  # Skip indicators without fragments
         if rng.random() < prob:
