@@ -102,7 +102,7 @@ def build_context_fragments(stressor_data: dict) -> dict:
     Returns
     -------
     dict
-        {stressor_code: [fragment1, fragment2, ...]}
+        {stressor_code: [{'id': str, 'text': str}, ...]}
     """
     return {code: entry['context_fragments'] for code, entry in stressor_data.items()}
 
@@ -264,8 +264,8 @@ def generate_persona_context(
             continue  # Skip indicators with empty fragment lists
         if rng.random() < prob:
             included.append(indicator)
-            fragment = rng.choice(context_fragments[indicator])
-            fragments.append(fragment)
+            fragment_obj = rng.choice(context_fragments[indicator])
+            fragments.append(fragment_obj['text'])
 
     if fragments:
         context_text = " ".join(fragments)
@@ -353,16 +353,16 @@ def generate_seed_phrases(
             if active_stressors:
                 stressor = rng.choice(active_stressors)
                 phrase_pool = stressor_data[stressor]['seed_phrases']
-                phrase = rng.choice(phrase_pool)
+                phrase_obj = rng.choice(phrase_pool)
             else:
                 # Ultimate fallback: pick from any available stressor
                 any_stressor = rng.choice(list(stressor_data.keys()))
-                phrase = rng.choice(stressor_data[any_stressor]['seed_phrases'])
+                phrase_obj = rng.choice(stressor_data[any_stressor]['seed_phrases'])
 
             seed = SeedPhrase(
-                seed_id=f"S{seed_counter:03d}",
+                seed_id=phrase_obj['id'],
                 persona_id=persona.persona_id,
-                seed_phrase=phrase,
+                seed_phrase=phrase_obj['text'],
             )
             seeds.append(seed)
             seed_counter += 1
@@ -503,7 +503,8 @@ Examples:
     for code, entry in stressor_data.items():
         n_seeds = len(entry['seed_phrases'])
         n_frags = len(entry['context_fragments'])
-        placeholder = " (placeholder)" if entry['seed_phrases'][0].startswith("PLACEHOLDER") else ""
+        first_seed_text = entry['seed_phrases'][0]['text'] if entry['seed_phrases'] else ""
+        placeholder = " (placeholder)" if first_seed_text.startswith("PLACEHOLDER") else ""
         print(f"  {code}: {n_seeds} seed phrases, {n_frags} context fragments{placeholder}")
 
     context_fragments = build_context_fragments(stressor_data)
