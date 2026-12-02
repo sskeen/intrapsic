@@ -6,7 +6,7 @@ CLI script for generating personas, seed phrases, and contexts from LCA paramete
 Reads lca_config.json (produced by model_personae.ipynb) and generates simulation inputs.
 
 Usage:
-    python src/simulate_dialogues.py [--dry-run] [--seed N] [--output-dir PATH]
+    python simulate/simulate_dialogues.py [--dry-run] [--seed N]
 
 Output files:
     - personas.tsv
@@ -26,14 +26,19 @@ from typing import NamedTuple
 
 import numpy as np
 
+# Import shared configuration
+from config import (
+    DATA_DIR,
+    INPUT_FILES,
+    PIPELINE_CONFIG,
+)
+
 
 # =============================================================================
 # CONFIGURATION
 # =============================================================================
 
-DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / 'simulate' / 'data'
-DEFAULT_LCA_CONFIG = DEFAULT_OUTPUT_DIR / 'lca_config.json'
-DEFAULT_SEED = 56
+DEFAULT_SEED = PIPELINE_CONFIG['random_seed']
 N_SEEDS_PER_PERSONA = 5
 TOTAL_QUERIES_EXAMPLE = 1000
 
@@ -426,9 +431,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python src/simulate_dialogues.py --dry-run
-  python src/simulate_dialogues.py --seed 42
-  python src/simulate_dialogues.py --output-dir ./custom_output
+  python simulate/simulate_dialogues.py --dry-run
+  python simulate/simulate_dialogues.py --seed 42
         """
     )
     parser.add_argument(
@@ -442,29 +446,24 @@ Examples:
         default=DEFAULT_SEED,
         help=f'Random seed for context generation (default: {DEFAULT_SEED})'
     )
-    parser.add_argument(
-        '--output-dir',
-        type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help=f'Output directory (default: {DEFAULT_OUTPUT_DIR})'
-    )
-    parser.add_argument(
-        '--lca-config',
-        type=Path,
-        default=DEFAULT_LCA_CONFIG,
-        help=f'Path to lca_config.json (default: {DEFAULT_LCA_CONFIG})'
-    )
 
     args = parser.parse_args()
+
+    # Use paths from shared config
+    lca_config_path = INPUT_FILES['lca_config']
+    output_dir = DATA_DIR
 
     print("=" * 60)
     print("SIMULATE DIALOGUES")
     print("=" * 60)
+    print(f"\nUsing config from: config.py")
+    print(f"  Random seed: {args.seed}")
+    print(f"  Data directory: {DATA_DIR}")
 
     # Load LCA config
-    print(f"\nLoading LCA config from: {args.lca_config}")
+    print(f"\nLoading LCA config from: {lca_config_path}")
     try:
-        lca_config = load_lca_config(args.lca_config)
+        lca_config = load_lca_config(lca_config_path)
     except (FileNotFoundError, ValueError) as e:
         print(f"\nERROR: {e}", file=sys.stderr)
         sys.exit(1)
@@ -505,11 +504,11 @@ Examples:
         print("\n" + "=" * 60)
         print("DRY RUN - No files written")
         print("=" * 60)
-        print(f"\nWould write to: {args.output_dir}")
-        print("  - personas.tsv")
-        print("  - seed_phrases.tsv")
-        print("  - persona_context.txt")
-        print("  - lca_config.json (update)")
+        print(f"\nWould write to: {output_dir}")
+        print(f"  - {INPUT_FILES['personas'].name}")
+        print(f"  - {INPUT_FILES['seed_phrases'].name}")
+        print(f"  - {INPUT_FILES['persona_context'].name}")
+        print(f"  - {INPUT_FILES['lca_config'].name} (update)")
         return
 
     # Export
@@ -517,18 +516,18 @@ Examples:
     print("EXPORTING")
     print("=" * 60)
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"\nOutput directory: {args.output_dir}")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"\nOutput directory: {output_dir}")
 
-    export_personas_tsv(personas, args.output_dir / 'personas.tsv')
-    export_seed_phrases_tsv(seed_phrases, args.output_dir / 'seed_phrases.tsv')
-    export_persona_context_txt(contexts, args.output_dir / 'persona_context.txt')
-    update_lca_config_json(args.lca_config, query_dist)
+    export_personas_tsv(personas, INPUT_FILES['personas'])
+    export_seed_phrases_tsv(seed_phrases, INPUT_FILES['seed_phrases'])
+    export_persona_context_txt(contexts, INPUT_FILES['persona_context'])
+    update_lca_config_json(lca_config_path, query_dist)
 
     print("\n" + "=" * 60)
     print("EXPORT COMPLETE")
     print("=" * 60)
-    print(f"\nFiles written to: {args.output_dir}")
+    print(f"\nFiles written to: {output_dir}")
     print("\nNext steps:")
     print("  1. Review exported files")
     print("  2. Replace lorem ipsum placeholders with real content")
