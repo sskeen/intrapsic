@@ -44,7 +44,7 @@ TOTAL_QUERIES_EXAMPLE = 1000
 
 
 # =============================================================================
-# INDICATOR CONTEXT FRAGMENTS
+# CONTEXT FRAGMENTS
 # =============================================================================
 # Each indicator maps to 3 fragment variants for variety.
 # These are probabilistically included based on stressor-utterance probabilities.
@@ -52,7 +52,7 @@ TOTAL_QUERIES_EXAMPLE = 1000
 # NOTE: These are LOREM IPSUM PLACEHOLDERS.
 # Replace with actual content before production use.
 
-INDICATOR_CONTEXT_FRAGMENTS = {
+CONTEXT_FRAGMENTS = {
     'asp': [
         # Aspiration strain
         "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do.",
@@ -291,7 +291,7 @@ def generate_personas_from_lca(lca_config: LCAConfig) -> list:
 
 def generate_persona_context(
     persona: Persona,
-    indicator_fragments: dict,
+    context_fragments: dict,
     rng: random.Random,
 ) -> PersonaContext:
     """Generate persona context by probabilistically including stressor fragments."""
@@ -299,11 +299,11 @@ def generate_persona_context(
     fragments = []
 
     for indicator, prob in persona.stressor_probs.items():
-        if indicator not in indicator_fragments:
+        if indicator not in context_fragments:
             continue  # Skip indicators without fragments
         if rng.random() < prob:
             included.append(indicator)
-            fragment = rng.choice(indicator_fragments[indicator])
+            fragment = rng.choice(context_fragments[indicator])
             fragments.append(fragment)
 
     if fragments:
@@ -320,7 +320,7 @@ def generate_persona_context(
 
 def generate_static_contexts(
     personas: list,
-    indicator_fragments: dict,
+    context_fragments: dict,
     random_seed: int,
 ) -> dict:
     """Generate one static context per persona for export."""
@@ -328,7 +328,7 @@ def generate_static_contexts(
     contexts = {}
 
     for persona in personas:
-        ctx = generate_persona_context(persona, indicator_fragments, rng)
+        ctx = generate_persona_context(persona, context_fragments, rng)
         contexts[persona.persona_id] = ctx
 
     return contexts
@@ -482,7 +482,7 @@ Examples:
     print(f"  Generated {len(seed_phrases)} seed phrases")
 
     print(f"\nGenerating contexts (seed={args.seed})...")
-    contexts = generate_static_contexts(personas, INDICATOR_CONTEXT_FRAGMENTS, args.seed)
+    contexts = generate_static_contexts(personas, CONTEXT_FRAGMENTS, args.seed)
     print(f"  Generated {len(contexts)} contexts")
 
     # Calculate query distribution
