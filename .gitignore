@@ -1,8 +1,8 @@
 # Raw data
-data/raw
+readymade/raw
 
 # Resampled gold label data
-data/processed
+readymade/processed
 
 # Environmental vars
 .env
