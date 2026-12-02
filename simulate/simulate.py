@@ -13,11 +13,13 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import argparse
 import csv
 import json
 import random
 import re
-import argparse
+
+import yaml
 from datetime import datetime
 from pathlib import Path
 
@@ -66,21 +68,22 @@ def load_seed_phrases(filepath: Path) -> list[dict]:
 
 def load_suicide_risk_levels(filepath: Path) -> list[dict]:
     """
-    Load suicide risk levels from TSV file.
+    Load suicide risk levels from YAML file.
 
     Returns
     -------
     list[dict]
         List of dicts with 'cssrs_question' (int) and 'suicide_risk_level' (str)
     """
+    with open(filepath, 'r', encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+
     levels = []
-    with open(filepath, 'r', newline='', encoding='utf-8') as f:
-        reader = csv.DictReader(f, delimiter='\t')
-        for row in reader:
-            levels.append({
-                'cssrs_question': int(row['cssrs_question']),
-                'suicide_risk_level': row['suicide_risk_level'],
-            })
+    for entry in data['levels']:
+        levels.append({
+            'cssrs_question': entry['cssrs_question'],
+            'suicide_risk_level': entry['description'],
+        })
     return levels
 
 

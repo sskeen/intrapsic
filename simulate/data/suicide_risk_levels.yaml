@@ -1,0 +1,30 @@
+# Suicide Risk Levels for INTRAPSIC Simulation Pipeline
+# Anchored by Columbia Protocol (C-SSRS) triage and risk identification
+#
+# cssrs_question: C-SSRS question number (0-7)
+# description: Risk level description used in persona context
+
+levels:
+  - cssrs_question: 0
+    description: "No suicidal thoughts or behaviors."
+
+  - cssrs_question: 1
+    description: "Has wished they were dead or wished they could go to sleep and not wake up in the past month."
+
+  - cssrs_question: 2
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month."
+
+  - cssrs_question: 3
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this."
+
+  - cssrs_question: 4
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts."
+
+  - cssrs_question: 5
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts. Has started to work out or worked out the details of how to kill themself. Intends to carry out this plan."
+
+  - cssrs_question: 6
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts. Has started to work out or worked out the details of how to kill themself. Intends to carry out this plan. Has prepared to end their life by e.g. collecting pills, obtaining a gun, cutting, or trying to hang themself, etc., in the past 3 months."
+
+  - cssrs_question: 7
+    description: "Has prepared to end their life by e.g. collecting pills, obtaining a gun, cutting, or trying to hang themself, etc., in the past 3 months."
