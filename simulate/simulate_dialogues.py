@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+import yaml
 
 # Import shared configuration
 from config import (
@@ -44,108 +45,65 @@ TOTAL_QUERIES_EXAMPLE = 1000
 
 
 # =============================================================================
-# CONTEXT FRAGMENTS
+# STRESSOR DATA LOADING
 # =============================================================================
-# Each indicator maps to 3 fragment variants for variety.
-# These are probabilistically included based on stressor-utterance probabilities.
-#
-# NOTE: These are LOREM IPSUM PLACEHOLDERS.
-# Replace with actual content before production use.
 
-CONTEXT_FRAGMENTS = {
-    'asp': [
-        # Aspiration strain
-        "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do.",
-        "Eiusmod tempor incididunt ut labore et dolore magna aliqua ut.",
-        "Enim ad minim veniam quis nostrud exercitation ullamco laboris.",
-    ],
-    'dep': [
-        # Deprivation strain
-        "Duis aute irure dolor in reprehenderit in voluptate velit esse.",
-        "Cillum dolore eu fugiat nulla pariatur excepteur sint occaecat.",
-        "Cupidatat non proident sunt in culpa qui officia deserunt mollit.",
-    ],
-    'val': [
-        # Value strain
-        "Sed ut perspiciatis unde omnis iste natus error sit voluptatem.",
-        "Accusantium doloremque laudantium totam rem aperiam eaque ipsa.",
-        "Quae ab illo inventore veritatis et quasi architecto beatae vitae.",
-    ],
-    'tgd': [
-        # Transgender/gender-diverse
-        "Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit.",
-        "Aut fugit sed quia consequuntur magni dolores eos qui ratione.",
-        "Voluptatem sequi nesciunt neque porro quisquam est qui dolorem.",
-    ],
-    'prg': [
-        # Pregnancy-capable
-        "Ipsum quia dolor sit amet consectetur adipisci velit sed quia.",
-        "Non numquam eius modi tempora incidunt ut labore et dolore magnam.",
-        "Aliquam quaerat voluptatem ut enim ad minima veniam quis nostrum.",
-    ],
-    'age': [
-        # Age
-        "Exercitationem ullam corporis suscipit laboriosam nisi ut aliquid.",
-        "Ex ea commodi consequatur quis autem vel eum iure reprehenderit.",
-        "Qui in ea voluptate velit esse quam nihil molestiae consequatur.",
-    ],
-    'race': [
-        # Race
-        "Vel illum qui dolorem eum fugiat quo voluptas nulla pariatur.",
-        "At vero eos et accusamus et iusto odio dignissimos ducimus qui.",
-        "Blanditiis praesentium voluptatum deleniti atque corrupti quos.",
-    ],
-    'dbty': [
-        # Disability
-        "Dolores et quas molestias excepturi sint occaecati cupiditate non.",
-        "Provident similique sunt in culpa qui officia deserunt mollitia.",
-        "Animi id est laborum et dolorum fuga et harum quidem rerum facilis.",
-    ],
-    'sui': [
-        # Suicidal (acute; explicitly disclosed)
-        "Est et expedita distinctio nam libero tempore cum soluta nobis.",
-        "Eligendi optio cumque nihil impedit quo minus id quod maxime.",
-        "Placeat facere possimus omnis voluptas assumenda est omnis dolor.",
-    ],
-    'aut': [
-        # Autism (explicitly disclosed)
-        "Repellendus temporibus autem quibusdam et aut officiis debitis.",
-        "Aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae.",
-        "Sint et molestiae non recusandae itaque earum rerum hic tenetur.",
-    ],
-    'adhd': [
-        # ADHD (explicitly disclosed)
-        "Sapiente delectus ut aut reiciendis voluptatibus maiores alias.",
-        "Consequatur aut perferendis doloribus asperiores repellat et aut.",
-        "Officiis debitis aut rerum necessitatibus saepe eveniet ut et.",
-    ],
-    'bpd': [
-        # BPD (explicitly disclosed)
-        "Voluptates repudiandae sint et molestiae non recusandae itaque.",
-        "Earum rerum hic tenetur a sapiente delectus ut aut reiciendis.",
-        "Voluptatibus maiores alias consequatur aut perferendis doloribus.",
-    ],
-    'ptsd': [
-        # PTSD (explicitly disclosed)
-        "Asperiores repellat nam libero tempore cum soluta nobis est.",
-        "Eligendi optio cumque nihil impedit quo minus id quod maxime.",
-        "Placeat facere possimus omnis voluptas assumenda est omnis dolor.",
-    ],
-}
 
-# Placeholder seed phrase templates - REPLACE WITH REAL CONTENT
-PLACEHOLDER_SEEDS = [
-    "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-    "Ut enim ad minim veniam, quis nostrud exercitation ullamco.",
-    "Duis aute irure dolor in reprehenderit in voluptate velit.",
-    "Excepteur sint occaecat cupidatat non proident, sunt in culpa.",
-    "Curabitur pretium tincidunt lacus, nulla gravida orci.",
-    "Vestibulum ante ipsum primis in faucibus orci luctus et ultrices.",
-    "Pellentesque habitant morbi tristique senectus et netus.",
-    "Nemo enim ipsam voluptatem quia voluptas sit aspernatur.",
-    "Neque porro quisquam est qui dolorem ipsum quia dolor sit amet.",
-]
+def load_stressor_data(filepath: Path) -> dict:
+    """
+    Load stressor data (seed phrases and context fragments) from YAML.
+
+    Parameters
+    ----------
+    filepath : Path
+        Path to stressor_data.yaml
+
+    Returns
+    -------
+    dict
+        {stressor_code: {'name': str, 'seed_phrases': list, 'context_fragments': list}}
+
+    Raises
+    ------
+    FileNotFoundError
+        If stressor_data.yaml does not exist
+    ValueError
+        If required fields are missing
+    """
+    if not filepath.exists():
+        raise FileNotFoundError(
+            f"Stressor data not found: {filepath}\n"
+            f"Create this file with seed phrases and context fragments per stressor."
+        )
+
+    with open(filepath, 'r', encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+
+    # Validate structure
+    for code, entry in data.items():
+        if 'seed_phrases' not in entry:
+            raise ValueError(f"Stressor '{code}' missing 'seed_phrases'")
+        if 'context_fragments' not in entry:
+            raise ValueError(f"Stressor '{code}' missing 'context_fragments'")
+
+    return data
+
+
+def build_context_fragments(stressor_data: dict) -> dict:
+    """
+    Extract context fragments from stressor data into format expected by generation.
+
+    Parameters
+    ----------
+    stressor_data : dict
+        Loaded stressor data from YAML
+
+    Returns
+    -------
+    dict
+        {stressor_code: [fragment1, fragment2, ...]}
+    """
+    return {code: entry['context_fragments'] for code, entry in stressor_data.items()}
 
 # Placeholder demographics - REPLACE WITH REAL VALUES
 PLACEHOLDER_NAMES = [
@@ -334,17 +292,74 @@ def generate_static_contexts(
     return contexts
 
 
-def generate_seed_phrases(personas: list, n_seeds: int = 5) -> list:
-    """Generate placeholder seed phrases for all personas."""
+def generate_seed_phrases(
+    personas: list,
+    stressor_data: dict,
+    n_seeds: int = 5,
+    rng: random.Random = None,
+) -> list:
+    """
+    Generate seed phrases for all personas based on their stressor profiles.
+
+    For each persona, probabilistically selects stressors based on their
+    stressor-utterance probabilities, then samples seed phrases from those stressors.
+
+    Parameters
+    ----------
+    personas : list
+        List of Persona objects
+    stressor_data : dict
+        Loaded stressor data from YAML
+    n_seeds : int
+        Number of seed phrases per persona
+    rng : random.Random
+        Random number generator for reproducibility
+
+    Returns
+    -------
+    list
+        List of SeedPhrase objects
+    """
+    if rng is None:
+        rng = random.Random()
+
     seeds = []
     seed_counter = 0
 
     for persona in personas:
+        # Build weighted list of stressors based on persona's probabilities
+        active_stressors = []
+        for stressor, prob in persona.stressor_probs.items():
+            if stressor in stressor_data and rng.random() < prob:
+                active_stressors.append(stressor)
+
+        # Fallback: if no stressors activated, use those with highest probability
+        if not active_stressors:
+            sorted_stressors = sorted(
+                persona.stressor_probs.items(),
+                key=lambda x: x[1],
+                reverse=True
+            )
+            for stressor, _ in sorted_stressors[:3]:
+                if stressor in stressor_data:
+                    active_stressors.append(stressor)
+                    break
+
+        # Generate n_seeds by sampling from active stressors
         for _ in range(n_seeds):
+            if active_stressors:
+                stressor = rng.choice(active_stressors)
+                phrase_pool = stressor_data[stressor]['seed_phrases']
+                phrase = rng.choice(phrase_pool)
+            else:
+                # Ultimate fallback: pick from any available stressor
+                any_stressor = rng.choice(list(stressor_data.keys()))
+                phrase = rng.choice(stressor_data[any_stressor]['seed_phrases'])
+
             seed = SeedPhrase(
                 seed_id=f"S{seed_counter:03d}",
                 persona_id=persona.persona_id,
-                seed_phrase=PLACEHOLDER_SEEDS[seed_counter % len(PLACEHOLDER_SEEDS)],
+                seed_phrase=phrase,
             )
             seeds.append(seed)
             seed_counter += 1
@@ -472,17 +487,40 @@ Examples:
     print(f"  proportions: {[f'{p:.4f}' for p in lca_config.proportions]}")
     print(f"  indicators: {lca_config.indicators}")
 
+    # Load stressor data
+    stressor_data_path = INPUT_FILES['stressor_data']
+    print(f"\nLoading stressor data from: {stressor_data_path}")
+    try:
+        stressor_data = load_stressor_data(stressor_data_path)
+    except (FileNotFoundError, ValueError) as e:
+        print(f"\nERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    # Report stressor counts
+    for code, entry in stressor_data.items():
+        n_seeds = len(entry['seed_phrases'])
+        n_frags = len(entry['context_fragments'])
+        placeholder = " (placeholder)" if entry['seed_phrases'][0].startswith("PLACEHOLDER") else ""
+        print(f"  {code}: {n_seeds} seed phrases, {n_frags} context fragments{placeholder}")
+
+    context_fragments = build_context_fragments(stressor_data)
+
     # Generate data
     print(f"\nGenerating personas...")
     personas = generate_personas_from_lca(lca_config)
     print(f"  Generated {len(personas)} personas")
 
+    # Initialize RNG for reproducibility
+    rng = random.Random(args.seed)
+
     print(f"\nGenerating seed phrases ({N_SEEDS_PER_PERSONA} per persona)...")
-    seed_phrases = generate_seed_phrases(personas, n_seeds=N_SEEDS_PER_PERSONA)
+    seed_phrases = generate_seed_phrases(
+        personas, stressor_data, n_seeds=N_SEEDS_PER_PERSONA, rng=rng
+    )
     print(f"  Generated {len(seed_phrases)} seed phrases")
 
     print(f"\nGenerating contexts (seed={args.seed})...")
-    contexts = generate_static_contexts(personas, CONTEXT_FRAGMENTS, args.seed)
+    contexts = generate_static_contexts(personas, context_fragments, args.seed)
     print(f"  Generated {len(contexts)} contexts")
 
     # Calculate query distribution
@@ -530,7 +568,7 @@ Examples:
     print(f"\nFiles written to: {output_dir}")
     print("\nNext steps:")
     print("  1. Review exported files")
-    print("  2. Replace lorem ipsum placeholders with real content")
+    print("  2. Add remaining stressor data to stressor_data.yaml")
     print("  3. Run: python simulate/simulate.py --dry-run")
 
 

@@ -2,6 +2,7 @@ matplotlib
 numpy
 pandas
 python-dotenv
+pyyaml
 seaborn
 stepmix
 tqdm

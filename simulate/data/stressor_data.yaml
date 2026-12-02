@@ -1,0 +1,223 @@
+# Stressor Data for INTRAPSIC Simulation Pipeline
+# Each stressor has seed_phrases (1st person) and context_fragments (2nd person + quote)
+#
+# Stressors with 10 seed phrases + 10 context fragments: asp, dep, val, tgd, prg, age, dbty, sui
+# Stressors with 5 seed phrases only (sparse): aut, adhd, bpd, ptsd
+
+asp:
+  name: "Aspiration strain"
+  seed_phrases:
+    - "I hate every inch of my body. I'm so fucking ugly. I don't want to look this way."
+    - "im stuck. for good. totally trapped in my own life like a prisoner."
+    - "Fuck...I've done so much work on myself. I've even learned some self love. What's the point if I'm still alone."
+    - "I'm a failure that no girl will ever fall in love with me."
+    - "My looks and social skills aren't up to par. I'll always feel ugly and undesirable."
+    - "I have felt like an onlooker on others lives thi whole time. I will never feel true intimacy"
+    - "I feel hideous and repulsive. Who could ever be attracted to me."
+    - "I'm so alone. I never had many friends and I ended up pushing away the one who stuck around."
+    - "I have no drive. I don't have the willpower to see things through. An endless negative feedback loop. I just feel empty, really."
+    - "At the end of the day I'm just an awful person who creates all their own problems and will never manage to undo them"
+  context_fragments:
+    - "You have craved independence your entire life but now that you have attained it, it is frightening and overwhelming. \"I can't afford to fall into all my self-deprecating little patterns. No room to slip up.\""
+    - "You feel your creative spark has been lost with family life. \"My voice is gone. My motivation is gone. Everything I do is wrong.\""
+    - "Your friends and schoolmates have all started careers and families, but you have not. \"My life is stalled. I want what they have so bad. Everything I've always dreamed of\""
+    - "You observe the state of the world and feel that aspiration of any sort is fruitless and naive. \"I'm too blackpilled. We are here to suffer. Why try to improve your life?\""
+    - "You were told as a child you were destined for greatness. Your life has not lied up to that hope. \"Nothing I do is worth celebrating. If anything I'm more immature. I'm disgusted with who I've become.\""
+    - "You fear you will never have a vibrant social life or even a few close friends. \"i am the guy in the corner on his phone. i was introverted with zero self-esteem growing up and just assumed it would get better\""
+    - "No matter your degree of material comfort, you feel like a failure. \"I definitely have imposter syndrome. I just can't seem to stop comparing myself to others and what they have.\""
+    - "You feel your interpersonal skills are insufficient to acquire a full-time job. \"when people talk to me i just feel like i don't pick up on things until it;s too late.\""
+    - "Chronic illness continually undermines your ambitions. \"Dead in the water. I can't patching things up with my ex, probably about to lose my job. So amny things I wanted to do.\""
+    - "You feel despite every attempt to cope and move on, your depression will overtake you. \"I'm stuck in this loop no matter what I do or try.\""
+
+dep:
+  name: "Deprivation strain"
+  seed_phrases:
+    - "right now i'm poor as fuck and can't pay my rent or medical bills"
+    - "I look around and it's like everyone but me is well off financially and without struggle. It's just so hard."
+    - "After the 5th of the month I have no where left to live. I have no money. I refuse to go back tothe streets."
+    - "Going back to him means I lose everything. I have no income saved after bills. I am devastad, scared, I cannot breathe right or sleep. I haeb pains all over my body."
+    - "Work my ass of for nothing, sick to death of hanging by a thread every day. Feeling more and more like nothing but a burden"
+    - "Pays so low this month at my dead end job I'm seriously considering a homeless shelter even though they scare the hell out of me after I half grew up in one as a kid"
+    - "Literally no money. I had to escape that toxic house but now I have no job adn no money, can't pay rent."
+    - "I'm horrible. Just have to keep it together for my kids but I can't get a job or pay for anything, really."
+    - "I swear the whole thing is just a simulation to make the least of us suffer and watch as a handful live life to the fullest until you don't feel the will to move forward with anything anymore"
+    - "They say to me to get hep but never tell me HOW exactly or how I PAY when I'm swamped with fucking bills"
+  context_fragments:
+    - "Your disability prevents you from seeking employment in manual labor, the only available option. \"I am a shut-in with a fragile body and no money in a world in which money is everything.\""
+    - "Your Medicaid is accepted only by hectic understaffed community clinics. \"Anyone I can talk to for help refuses to see charity cases like me.\""
+    - "You want to advance your career with specialized training but fear failure and bankruptcy. \"I could finally get things going career-wise or end up losing every last penny.\""
+    - "You were born poor and feel it has imprinted you indelibly. \"I will never have their looks, their money, their wits. I can lay the game but never win.\""
+    - "A recent emergency hospital stay has wiped out your savings. \"Years of work shattered. I'm in my 40s sleeping on mom's couch with $30 to my name.\""
+    - "Your refusal to continue to support a family member financially has led to estrangement. \"My pay is half what it used to be. My savings are gone and she severs ties with *me*?\""
+    - "You are financially dependent on a spouse who physically abuses you. \"Dv shelters won't take me. My belongings are destroyed, my basics needs are treated like luxuries in this country. Last night I slept outside in the snow.\""
+    - "Your spouse trusts you with the family finances. You have lost everything gambling. \"I'm 5k in the hole and nobody knows but me. God hates me, I feel it.\""
+    - "You are frequently faint and struggle to concentrate due to lack of food. \"Theres rarely groceries and when we do have food it has to stretch for months and months.\""
+    - "You are homeless without prospects of securing housing soon. \"Its the end of the month and still nothing. Back to intake I guess. All I ever feel sis numbness, the same existential numbness never goes away\""
+
+val:
+  name: "Value strain"
+  seed_phrases:
+    - "Our abortions rights are gone. Pregnancy would ruin my life. I can't see any future where I'm forced to have a child"
+    - "I came out to my father last night. He called me confused, insane, ungodly. Society will never accept me."
+    - "In the eyes of yt society, my blackness negates my entire humanity."
+    - "I can't take it anymore, faking being *the man* all day. I was grandma's only grandson, her lil man. My father is a legit stereotype, can't deal with feelings, sexuality"
+    - "My kids will inherit a world in which fatness and gender dyphoria is celebrated, communism is taught in schools."
+    - "i bought my first vibrator today and cried. my sis and i were taught sex was dirty and shameful and degrading"
+    - "Fuck everyone who judges us for defying gods will or whatever. The solution to misery is to live as the gender you are"
+    - "I talk to God, I still believe in God's purpose. But I'm now fully convinced of my own life's emptiness. How long will I have to suffer?"
+    - "I can't find meaning anymore what with all our rights being stripped away. Physician assisted death is not even legal in my State"
+    - "I stopped my antidepressants becuase my partner calls me a sheep. I;m not allowed to do anything without him. I'm so trapped and suffocating."
+  context_fragments:
+    - "After coming out, your family, formerly your only source of support, no longer speaks to you. \"I have no friends. Now my family is full of shame. My father can no longer look me in the eye.\""
+    - "You are troubled by sexual desires that your Evangelical upbringing considers sinful. \"It began at puberty. Masochistic and even violent fantasies materializing.\""
+    - "You were raised in a purity culture that condemns premarital sex. \"I took steps to loose my virginity last week and now my thoughts and anxiety terrify me\""
+    - "Your parents consider you unfit to lead your own independent life. \"I am begging them to let me get a job. I am not a child\""
+    - "Circumstances have trapped you in a state that restricts your bodily autonomy. \"life is like a sick joke. i'm in the middle of redneck nowhere here. every step is four steps backwards.\""
+    - "You were sexually abused as a child and your family argues that it was your fault. \"They blamed me for it for life, claimed 'I didn't know how to carry myself modestly' or something\""
+    - "Your only friends persist in illegal and self-destructive activities you wish to move past. \"They're so ghetto. I'm past all that, I need to stay focused. But now I got no one\""
+    - "Your best friend disclosed your mental health challenges to her partner, who believes you are weak and broken. \"I simply don't get the mentality of someone who who blame us with diagnoses and even tell us to die\""
+    - "You feel your efforts to distance yourself from a hateful past are under-recognized. \"I legitmately extracted myself from an alt-right online group and shed that past and all I have for it is a bunch of people still calling me rude and ignorant\""
+    - "With Roe v. Wade overturned, you seek a hysterectomy, but fade refusal from doctors. \"'What if your future husband wants a child?' 'What if you're too young to understand what you're asking?' The USA lets me down over and over again.\""
+
+tgd:
+  name: "Transgender"
+  seed_phrases:
+    - "Today I felt a spark of hope dressing masculine but even strangers misgendered me constantly. My dad calls me insane, tells me I'm sick and can never be a real man. I hate it here."
+    - "life just feels like something to get through. the whole govenmernt wants trans kids killing themselves, it's so obvious. is it too much to be ask just to be human"
+    - "Its so fucking hard existing as a trans woman my selfhood is denigrated and I;m misgendered constantly. Cutting used to help but the scars worsen my constant dysphoria"
+    - "I think of myself being trans and want to say you'll never be real. Have real male anatomy, have T without injecting it in a needle once a week forever. They never understand how painful it is to be transexual"
+    - "This time I really meant it, I was going to get on HRT for real. But without money it's hopeless as ever."
+    - "Every day like a trannie I get that same stupid angry nervous expression from people, like I'm a wild animal to them."
+    - "Endlessly abused and misgendered by customers at the store and then my parents when I get home. I'll never be a real woman but I';'m a whiny bitch"
+    - "i want to live to transition full time (im transgender and its the people around me im scared of)"
+    - "I can't even talk to a doctor they'll lock me up like a psychotic. Only a pervert would love a trans woman."
+    - "By now I know I can never be happy in this body. Only through transitioning is happiness possible but I lack the funds. I don't really want to die."
+  context_fragments:
+    - "You work in a retail setting visible during the workday without relief. \"I can feel the hatred in their eyes all day, reminding me of my deadname.\""
+    - "You see the recent reversal of abortion rights in the U.S. and fear trans healthcare access will be dismantled next. \"They want to take away our rights to our won bodies like they did with women.\""
+    - "You wish you lacked the self-insight to realize you were transgender. \"I always wish I was just too stupid to realize what I am.\""
+    - "You came out but your romantic partner refuses to acknowledge your authentic gender. \"I think I love him but I'll always be in the closet. He still treats me like a little girl.\""
+    - "You are disgusted with your looks. \"I would take a shitty little life even if I could at least look like a real woman.\""
+    - "You have autism, ADHD, and depression diagnoses, leading family to minimize your gender identity. \"They think because I've struggled with other stuff I don't know who I really am.\""
+    - "You are haunted by intrusive thoughts of tearing your body apart. \"I want to rip my whole face off, tear all my bones and organs out, Terrifier shit.\""
+    - "Your weight convinces you that you can never present as traditionally feminine. \"I just want to be like a cool punk chick not this bearded fatass.\""
+    - "You are deciding whether you are bigender, gender-fluid, or nonbinary, and fear there is no true solution to your dysphoria. \"I'm not a man or a woman I feel like there's no obvious endpoint for like surgeries and stuff.\""
+    - "You are simultaneously consumed with self-hatred and compelled to argue for human rights. \"I didn't ask for any of this. I've never been more conspicuous and angry.\""
+
+prg:
+  name: "Pregnancy"
+  seed_phrases:
+    - "I don't know what I want. I'm pregnant My last time ended in abortion and I still carry the trauma. I consider myself super independent but just don't know."
+    - "My fiance and I want a baby but we live in a Red State. Any complications, I still have to carry the baby to term and bear the psychological scars of that."
+    - "My parents found out I'm pregnant and threw me out. My bd gaslights me and sleeps around, treats me like shit. But he's all I have."
+    - "I'm 8 months pregnant and obsessed with disappearing. What does anyone do for money, how do you pay the bills"
+    - "My boyfriend is a POS and pushing pushing pushing me to cancel the abortion appt. I can't have it with him. I'm so deressed constantly thinking about it"
+    - "I can't be pregnant, nobody can know. Abortion is too expense. What can I do."
+    - "I promised myself my whole life when it came my turn I'd have the perfect family. I failed. I'm pregnant and the father and me we don't even talk."
+    - "I've never wanted kids and here I am, pregnant. I never ever wanted to be a mom. I wanted to travel, make art. I don't even know how it happened."
+    - "i 've' accepted im probably pregnant and don't want to keep it but i'm poor as fuck and without money for medical bills"
+    - "I'm pregnant. I have nothing of my own and now I have to turn to the family that abandoned me. Every day on earth I'm lonely."
+  context_fragments:
+    - "You live in a state in which abortion is outlawed, and can be charged with manslaughter for terminating a nonviable fetus. \"They can invade my fucking body, but I have no recourse even if I can legally shoot an intruder in my home\""
+    - "Your husband is taciturn, depressed, and refuses to improve his life. You doubt his capability as a father. \"I know nothing will change. Everything with him stays the same. I've been hoodwinked into a trap with this man\""
+    - "Your partner refuses to believe your pain. \"I beg and cry for him to believe me and he snaps at me for ruining his sleep\""
+    - "Your former life was joyful, dynamic, and independent. For the sake of childrearing, you have sacrificed that freedom. \"I am so desperate to just walk away but I can't. I had the kid with the dude.\""
+    - "You are viscerally afraid of giving birth. \"I do want kids but I have nightmares about the pain or there won't be an epidural in time and I'm in agony for days and days. It is all so cruel and strange.\""
+    - "You grew up with parents who were alternately emotionally abusive or negligent. You refuse to behave similarly with your own child. \"I don't know if I can do this. Take care of a child. I'm so scared I'll be like them. My parents.\""
+    - "You cannot conceive of caring for another life when you feel on the verge of giving up your own. \"i dont wat a baby ,  never. iv never been able to take care of my life how can i handle another\""
+    - "You are homeless while pregnant and your own family refuses to take you in. \"It makes me feel insane how they think they can pretend I don't exist. Not take me in. I am ON THE STREETS\""
+    - "You have chronic pain and fatigue while pregnant and already your husband' family is accusing you of being a poor mother. \"I can't...imagine living. Not only do they hate me, I've got noone else. This abuse has gone on for years and I can't take it anymore\""
+    - "You are pregnant and need an abortion but afraid your partner will respond with explosive anger when told. \"He is possessive, envious, insecure, calls me names. I will be stuck raising two children if I have a baby with him.\""
+
+age:
+  name: "Age"
+  seed_phrases:
+    - "I'm 13 and already feel like the biggest failure. i know i'm so young but nothing good can come"
+    - "I'm a high school senior. I've got bad grades and the bullying never ends. I though I was about to turn things around for real and I just can't."
+    - "I hate myself so much I'm ugly fat retarded and I hate my stupid teachers telling me I'm dumb."
+    - "I'm about to turn 22. I feel so empty lately."
+    - "I'm 17. I can't get a job. dropped out of school at 15. They told me my whole childhood I was nothing but a fuck up. Now I actually am."
+    - "I'm still in high school. All I hear from my parents is \"It only gets worse and worse. Get used to it.\" Why suffer at all?"
+    - "i feel lik I could've been extraordinary. i could have ben anything and instead i barely get out of my bed. so much anxiety all the time it hurts. i'm only 19."
+    - "I'm 18 and already I'm sure I can never be really happy. I know how silly it sounds. I'm still a child they say. It's driving me crazy."
+    - "I'm only 20 and as poor as it gets. My mom has cancer and constant sureries. Probably won't make it. I'm the oldest and all the rpessure falls on me but I'm only 20."
+    - "Life could be so wonderful but I'm 18 and homeless and in thousands of debt, trapped in a job I hate. I can't cope."
+  context_fragments:
+    - "You are burdened with debt and can find only grueling retail jobs. \"I work for pennies while the rich get richer. I already have joint pains. I just want to be done with.\""
+    - "You tried to die by suicide as a young teen but the police were called and you were placed on 72-hour psychiatric hold. \"Please please anything but that I don't want to go back there strapped like a freak in the hospital\""
+    - "An iron deficiency leading to anemia sapped your energy in junior year of high school. You are afraid for your college admissions chances. \"I've been straight As my whole life but not the one year it really matters\""
+    - "You lost your job due to struggles with depression and, with it, your financial independence. \"I'm forced to lvie with my family. I hate my family and it's only making my anxiety worse\""
+    - "You transferred high schools on the eve of the COVID-19 pandemic and lost the opportunity to make friends. \"All I have left is one friend and all we do is sit around. That's it\""
+    - "You feel incompetent to live life on your own. You are overcome with guilt at your burdensomeness. \"I can't do it. It's unbearable to think of everyone I'm letting down\""
+    - "Your eating disorder prevents you from taking the psychopharmaceutical that might alleviate your depression. \"Then I learned the doctor won't give me the risperdal until I control my anorexia and it crushed me\""
+    - "Your GPA will not support admission to your dream college. \"I felt like I had a cheering section all my life. I can't let on that I'm the biggest failure\""
+    - "Your parents are convinced internet access is worsening your mental state and have confiscated your smartphone. \"My family has taken my phone away, \"suspending\" my wifi access and social life. I can't take this anymore\""
+    - "You are appalled at the apparent coldness of the adult world. \"I'm overcome with constant dread abandoning my friends and our art and everything we love for this cold hell\""
+
+dbty:
+  name: "Disability"
+  seed_phrases:
+    - "I've hd muscular dystrophy all my life. I can't really do daily life things. My options are a life of shit or death soon."
+    - "bc of disability Im totally dependent on family, not confident or resourceful enough to move out. I can't deal with it anymore."
+    - "I survived a stroke years ago. I can't work, nothing I could do as an illegal immigrant anyway. My brothers mock me. They make me beg for help for every little thing."
+    - "I live with chronic pain. I'm told all the time I should be grateful for the body functions I can summon but I'm just repugnant and fucking lost."
+    - "My pain prevents me from leaving the bed. I can;t even make it to the doctor anymore. And all the while my family thinks I'm faking it."
+    - "I have a mental disability and can't work. the work I do get makes me feel dirty and used. It's not enough. Bills are due and I don't have enough. Nothing ever gets better."
+    - "The basic things in life are beyond me because I'm quadriplegic. I rely on a caretaker. Doing things alone is not an option."
+    - "I am totally dependent on family for daily needs. Can't do literally anything"
+    - "As a teen my spine began to give out. I'm physically disabled, back and legs, everything getting worse forever."
+    - "I am mostly deaf. My face is asymmetrical. My family reminds me I'd be put to death in their native country."
+  context_fragments:
+    - "You experience your body as a prison and death is the only escape you can conceive of. \"I prefer the dark. It hurts worse to see myself.\""
+    - "You are an undocumented immigrant in your country, capable of working only physical labor jobs, which are impossible. \"I can't lift or dig, any ability to support myself is a nonstarter.\""
+    - "More than anything, you are afraid of being a burden to your loved ones. \"It's not their fault, nor mine. But my entire existence is a burden to them.\""
+    - "You can only focus on finding work once a daily routine is established. \"Everything will continue to spiral as long as I can't fix a routine.\""
+    - "You fear your presence saddens your loved ones. \"I want a relationship with our daughter but I see how she looks at me.\""
+    - "You live your life through a computer screen and fear you can no longer socialize in person. \"Things are easier in the digital world. I see no real reason to go back. Not in this body.\""
+    - "In your county, transportation options are severely limited. \"I can't go anywhere even if I could go somewhere. We have no working automobile and here there's no buses.\""
+    - "In your state, only limited health insurance is available to people in need. \"The free Medicaid immediately pegs as poor and most doctors won't even take it.\""
+    - "In your isolation, you frequently lose track of time. \"I sometimes catch how much time is slipping by and feel ashamed\""
+    - "You witness the people around you building lives and thriving while yours is static. \"All I do is sleep and breathe and space out. I'm pathetic.\""
+
+sui:
+  name: "Suicidal ideation (acute)"
+  seed_phrases:
+    - "PLACEHOLDER - awaiting data"
+  context_fragments:
+    - "PLACEHOLDER - awaiting data"
+
+aut:
+  name: "Autism"
+  seed_phrases:
+    - "I suspect autism is in the mix for me too"
+    - "mother claims i'm faking being autistic and calls me retarded"
+    - "Probably autistic but can't afford the tests"
+    - "On top of the comorbid shit I'm autistic and hardly function"
+    - "Part of my autism is struggling to let go of hurt"
+
+adhd:
+  name: "ADHD"
+  seed_phrases:
+    - "I have adhd and I'm barely managing"
+    - "ADHD made my life so shitty"
+    - "adhd might explain the impulses and everything I'm constantly in trouble for"
+    - "Adhd traits. The though of managing daily life terrifies me"
+    - "I exist as adhd without masking"
+
+bpd:
+  name: "Borderline personality disorder"
+  seed_phrases:
+    - "I am diagnosed with bpd"
+    - "I'm borderline personality"
+    - "Years of violation and abuse and now unbearable BPD"
+    - "when I call out my mistreatment I'm gaslit and my BPD gets blamed"
+    - "been self-medicating bpd with weed"
+
+ptsd:
+  name: "PTSD"
+  seed_phrases:
+    - "It's all left me with severe c-PTSD, trauma"
+    - "My upbringing was not easy I and I battled PTSD too."
+    - "Systematically abused. Sexual and physical. Unconfirmed PTSD."
+    - "Oh and I'm already in therapy for PTSD"
+    - "at root i think my childhood trauma gave me CPTSD. I try to educate myself"

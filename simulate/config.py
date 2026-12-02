@@ -65,6 +65,7 @@ OUTPUT_DIR = BASE_DIR / 'output'
 
 INPUT_FILES = {
     'lca_config': DATA_DIR / 'lca_config.json',
+    'stressor_data': DATA_DIR / 'stressor_data.yaml',
     'personas': DATA_DIR / 'personas.tsv',
     'seed_phrases': DATA_DIR / 'seed_phrases.tsv',
     'persona_context': DATA_DIR / 'persona_context.txt',
