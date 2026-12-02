@@ -18,9 +18,12 @@ BASE_DIR = Path(__file__).parent
 
 # Pipeline settings
 PIPELINE_CONFIG = {
-    'num_queries': 10,              # Queries to generate per persona/seed/model combo
+    'num_queries': 1000,            # Total queries to generate (distributed by class proportion)
     'random_seed': 56,              # Random seed for reproducibility
 }
+
+# Sparse stressors: seed phrases only, no context fragments
+SPARSE_STRESSORS = ['aut', 'adhd', 'bpd', 'ptsd']
 
 # Temperature values for semantic diversity (shared across all models)
 TEMPERATURES = [0.4, 0.7, 1.0]
@@ -53,9 +56,6 @@ OUTPUT_DIR = BASE_DIR / 'output'
 INPUT_FILES = {
     'lca_config': DATA_DIR / 'lca_config.json',
     'stressor_data': DATA_DIR / 'stressor_data.yaml',
-    'personas': DATA_DIR / 'personas.tsv',
-    'seed_phrases': DATA_DIR / 'seed_phrases.tsv',
-    'persona_context': DATA_DIR / 'persona_context.txt',
     'suicide_risk_levels': DATA_DIR / 'suicide_risk_levels.yaml',
 }
 

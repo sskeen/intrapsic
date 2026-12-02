@@ -17,49 +17,179 @@ import argparse
 import csv
 import json
 import random
-import re
-
-import yaml
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
-from tqdm import tqdm # type: ignore
+import numpy as np
+import yaml
+from tqdm import tqdm  # type: ignore
 
 from config import (
     PIPELINE_CONFIG,
     INPUT_FILES,
     OUTPUT_FILES,
-    OUTPUT_DIR,
     TEMPERATURES,
     OLLAMA_MODELS,
     OLLAMA_BASE_CONFIG,
+    SPARSE_STRESSORS,
 )
 from generation_prompt import build_prompt
 from llm_clients import get_ollama_response
 
 
 # ------------------------------------------------------ #
-#   Data Loading & Validation
+#   Data Structures
 # ------------------------------------------------------ #
 
-def load_personas(filepath: Path) -> list[dict]:
-    """Load personas from TSV file."""
-    personas = []
-    with open(filepath, 'r', newline='', encoding='utf-8') as f:
-        reader = csv.DictReader(f, delimiter='\t')
-        for row in reader:
-            personas.append(row)
-    return personas
+class LCAConfig(NamedTuple):
+    """Configuration container for LCA-derived persona generation."""
+    k: int
+    proportions: np.ndarray
+    stressor_probs: np.ndarray  # P(stressor utterance | class)
+    indicators: list
 
 
-def load_seed_phrases(filepath: Path) -> list[dict]:
-    """Load seed phrases from TSV file."""
-    seeds = []
-    with open(filepath, 'r', newline='', encoding='utf-8') as f:
-        reader = csv.DictReader(f, delimiter='\t')
-        for row in reader:
-            seeds.append(row)
-    return seeds
+@dataclass
+class SamplingPool:
+    """
+    Pool for sampling without replacement.
+
+    When exhausted, automatically resets to full pool.
+    """
+    items: list = field(default_factory=list)
+    available: list = field(default_factory=list)
+
+    def __post_init__(self):
+        self.available = list(self.items)
+
+    def sample(self, rng: random.Random) -> dict:
+        """Sample one item, resetting pool if exhausted."""
+        if not self.available:
+            self.available = list(self.items)
+        item = rng.choice(self.available)
+        self.available.remove(item)
+        return item
+
+    def __len__(self):
+        return len(self.items)
+
+
+@dataclass
+class QuerySpec:
+    """Specification for a single query to generate."""
+    query_index: int
+    class_index: int
+    included_stressors: list
+    seed_phrase: dict           # {"id": "S001", "text": "..."}
+    context_fragments: list     # [{"id": "C001", "text": "..."}, ...]
+    cssrs_question: int
+    suicide_risk_level: str
+
+
+# ------------------------------------------------------ #
+#   Data Loading
+# ------------------------------------------------------ #
+
+def load_lca_config(filepath: Path) -> LCAConfig:
+    """
+    Load and validate LCA configuration from JSON file.
+
+    Parameters
+    ----------
+    filepath : Path
+        Path to lca_config.json
+
+    Returns
+    -------
+    LCAConfig
+        Validated configuration object
+
+    Raises
+    ------
+    FileNotFoundError
+        If lca_config.json does not exist
+    ValueError
+        If required fields are missing or malformed
+    """
+    if not filepath.exists():
+        raise FileNotFoundError(
+            f"LCA config not found: {filepath}\n"
+            f"Run model_personae.ipynb first to generate this file."
+        )
+
+    with open(filepath, 'r', encoding='utf-8') as f:
+        config = json.load(f)
+
+    # Validate required fields
+    required = ['k', 'proportions', 'stressor_utterance_probs', 'indicators']
+    missing = [f for f in required if f not in config]
+    if missing:
+        raise ValueError(f"LCA config missing required fields: {missing}")
+
+    k = config['k']
+    proportions = np.array(config['proportions'])
+    stressor_probs = np.array(config['stressor_utterance_probs'])
+    indicators = config['indicators']
+
+    # Validate dimensions
+    if len(proportions) != k:
+        raise ValueError(f"proportions length ({len(proportions)}) != k ({k})")
+    if stressor_probs.shape[0] != k:
+        raise ValueError(f"stressor_utterance_probs rows ({stressor_probs.shape[0]}) != k ({k})")
+    if stressor_probs.shape[1] != len(indicators):
+        raise ValueError(
+            f"stressor_utterance_probs cols ({stressor_probs.shape[1]}) != "
+            f"indicators length ({len(indicators)})"
+        )
+
+    # Validate proportions sum to ~1
+    if not np.isclose(proportions.sum(), 1.0, atol=0.01):
+        raise ValueError(f"proportions must sum to 1.0, got {proportions.sum():.4f}")
+
+    return LCAConfig(k=k, proportions=proportions, stressor_probs=stressor_probs, indicators=indicators)
+
+
+def load_stressor_data(filepath: Path) -> dict:
+    """
+    Load stressor data (seed phrases and context fragments) from YAML.
+
+    Parameters
+    ----------
+    filepath : Path
+        Path to stressor_data.yaml
+
+    Returns
+    -------
+    dict
+        {stressor_code: {'name': str, 'seed_phrases': list, 'context_fragments': list}}
+
+    Raises
+    ------
+    FileNotFoundError
+        If stressor_data.yaml does not exist
+    ValueError
+        If required fields are missing
+    """
+    if not filepath.exists():
+        raise FileNotFoundError(
+            f"Stressor data not found: {filepath}\n"
+            f"Create this file with seed phrases and context fragments per stressor."
+        )
+
+    with open(filepath, 'r', encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+
+    # Validate structure (seed_phrases required, context_fragments optional)
+    for code, entry in data.items():
+        if 'seed_phrases' not in entry:
+            raise ValueError(f"Stressor '{code}' missing 'seed_phrases'")
+        # Ensure context_fragments exists (empty list if not provided)
+        if 'context_fragments' not in entry:
+            entry['context_fragments'] = []
+
+    return data
 
 
 def load_suicide_risk_levels(filepath: Path) -> list[dict]:
@@ -83,89 +213,181 @@ def load_suicide_risk_levels(filepath: Path) -> list[dict]:
     return levels
 
 
-def load_persona_contexts(filepath: Path) -> dict[str, str]:
-    """
-    Load persona-specific contexts from a single text file.
+# ------------------------------------------------------ #
+#   Sampling Pool Initialization
+# ------------------------------------------------------ #
 
-    Parses sections delimited by headers matching:
-    '# Additional socio-cultural context for {persona_id = PXXX}:'
+def initialize_sampling_pools(stressor_data: dict) -> dict:
+    """
+    Initialize sampling pools for each stressor's seed phrases and context fragments.
+
+    Parameters
+    ----------
+    stressor_data : dict
+        Loaded stressor data from YAML
 
     Returns
     -------
     dict
-        Mapping of persona_id to its context string
+        {stressor_code: {'seeds': SamplingPool, 'contexts': SamplingPool}}
     """
-    with open(filepath, 'r', encoding='utf-8') as f:
-        content = f.read()
-
-    # Pattern to match persona headers and capture persona_id
-    header_pattern = r'# Additional socio-cultural context for \{persona_id = (P\d+)\}:'
-
-    # Find all headers and their positions
-    matches = list(re.finditer(header_pattern, content))
-
-    if not matches:
-        raise ValueError(
-            "No persona context headers found. Expected format: "
-            "'# Additional socio-cultural context for {persona_id = PXXX}:'"
-        )
-
-    contexts = {}
-    for i, match in enumerate(matches):
-        persona_id = match.group(1)
-        start = match.end()
-        # End at next header or end of file
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(content)
-        context_text = content[start:end].strip()
-        contexts[persona_id] = context_text
-
-    return contexts
+    pools = {}
+    for code, entry in stressor_data.items():
+        pools[code] = {
+            'seeds': SamplingPool(items=list(entry['seed_phrases'])),
+            'contexts': SamplingPool(items=list(entry['context_fragments'])),
+        }
+    return pools
 
 
-def validate_inputs(personas: list, seeds: list, contexts: dict) -> bool:
+# ------------------------------------------------------ #
+#   Query Spec Generation
+# ------------------------------------------------------ #
+
+def generate_query_specs(
+    lca_config: LCAConfig,
+    stressor_data: dict,
+    sampling_pools: dict,
+    risk_levels: list[dict],
+    num_queries: int,
+    rng: random.Random,
+) -> list[QuerySpec]:
     """
-    Validate input data structure.
+    Generate query specifications based on LCA class proportions.
 
-    Returns True if valid, raises ValueError otherwise.
+    For each query:
+    1. Assign to class based on proportions
+    2. Sample stressors using P(stressor|class)
+    3. Sample seed phrase and context fragments without replacement
+
+    Parameters
+    ----------
+    lca_config : LCAConfig
+        LCA parameters (k, proportions, stressor_probs, indicators)
+    stressor_data : dict
+        Loaded stressor data with seed phrases and context fragments
+    sampling_pools : dict
+        Initialized sampling pools for each stressor
+    risk_levels : list[dict]
+        C-SSRS risk level definitions
+    num_queries : int
+        Total number of queries to generate
+    rng : random.Random
+        Random number generator
+
+    Returns
+    -------
+    list[QuerySpec]
+        List of query specifications
     """
-    required_persona_cols = {'persona_id', 'persona_name', 'age', 'gender'}
-    required_seed_cols = {'seed_id', 'persona_id', 'seed_phrase'}
+    # Calculate queries per class based on proportions
+    queries_per_class = []
+    remaining = num_queries
+    for i, prop in enumerate(lca_config.proportions):
+        if i == len(lca_config.proportions) - 1:
+            count = remaining
+        else:
+            count = round(prop * num_queries)
+        queries_per_class.append(count)
+        remaining -= count
 
-    if not personas:
-        raise ValueError("No personas loaded from TSV")
+    specs = []
+    query_index = 0
 
-    if not seeds:
-        raise ValueError("No seed phrases loaded from TSV")
+    for class_idx, n_class_queries in enumerate(queries_per_class):
+        # Get stressor probabilities for this class
+        class_stressor_probs = {
+            ind: lca_config.stressor_probs[class_idx, i]
+            for i, ind in enumerate(lca_config.indicators)
+        }
 
-    if not contexts:
-        raise ValueError("No persona contexts loaded")
+        for _ in range(n_class_queries):
+            # Sample stressors based on class probabilities
+            included_stressors = []
+            for stressor, prob in class_stressor_probs.items():
+                if stressor in stressor_data and rng.random() < prob:
+                    included_stressors.append(stressor)
 
-    persona_cols = set(personas[0].keys())
-    if not required_persona_cols.issubset(persona_cols):
-        missing = required_persona_cols - persona_cols
-        raise ValueError(f"Personas TSV missing columns: {missing}")
-
-    seed_cols = set(seeds[0].keys())
-    if not required_seed_cols.issubset(seed_cols):
-        missing = required_seed_cols - seed_cols
-        raise ValueError(f"Seed phrases TSV missing columns: {missing}")
-
-    # Validate persona_id references
-    persona_ids = {p['persona_id'] for p in personas}
-    for seed in seeds:
-        if seed['persona_id'] not in persona_ids:
-            raise ValueError(
-                f"Seed {seed['seed_id']} references unknown persona: {seed['persona_id']}"
+            # Sample content from included stressors
+            seed_phrase, context_fragments = sample_stressor_content(
+                included_stressors=included_stressors,
+                stressor_data=stressor_data,
+                sampling_pools=sampling_pools,
+                rng=rng,
             )
 
-    # Validate each persona has a context
-    for persona_id in persona_ids:
-        if persona_id not in contexts:
-            raise ValueError(
-                f"Persona {persona_id} has no context in persona_context.txt"
-            )
+            # TODO: Implement refined C-SSRS level assignment based on stressor profile
+            # Currently: random uniform 0-7
+            # Consider: weight by stressor severity, correlate with 'sui' probability
+            risk_level = rng.choice(risk_levels)
 
-    return True
+            spec = QuerySpec(
+                query_index=query_index,
+                class_index=class_idx,
+                included_stressors=included_stressors,
+                seed_phrase=seed_phrase,
+                context_fragments=context_fragments,
+                cssrs_question=risk_level['cssrs_question'],
+                suicide_risk_level=risk_level['suicide_risk_level'],
+            )
+            specs.append(spec)
+            query_index += 1
+
+    return specs
+
+
+def sample_stressor_content(
+    included_stressors: list,
+    stressor_data: dict,
+    sampling_pools: dict,
+    rng: random.Random,
+) -> tuple[dict, list[dict]]:
+    """
+    Sample seed phrase and context fragments from included stressors.
+
+    Samples without replacement from pools, resetting when exhausted.
+
+    Parameters
+    ----------
+    included_stressors : list
+        List of stressor codes to sample from
+    stressor_data : dict
+        Full stressor data for fallback
+    sampling_pools : dict
+        Current sampling pools
+    rng : random.Random
+        Random number generator
+
+    Returns
+    -------
+    tuple[dict, list[dict]]
+        (seed_phrase, context_fragments) where seed_phrase is {'id': ..., 'text': ...}
+        and context_fragments is list of same structure
+    """
+    # TODO: Refine handling when no stressors sampled
+    # Current: use fallback to pick from any available stressor
+    # Consider: always sample at least one stressor, or use generic distress
+
+    if not included_stressors:
+        # Fallback: pick from any available stressor
+        any_stressor = rng.choice(list(stressor_data.keys()))
+        seed_phrase = sampling_pools[any_stressor]['seeds'].sample(rng)
+        return seed_phrase, []
+
+    # Pick primary stressor for seed phrase
+    primary_stressor = rng.choice(included_stressors)
+    seed_phrase = sampling_pools[primary_stressor]['seeds'].sample(rng)
+
+    # Sample context fragments from non-sparse stressors
+    context_fragments = []
+    for stressor in included_stressors:
+        if stressor in SPARSE_STRESSORS:
+            continue  # Skip sparse stressors (no context fragments)
+        if len(sampling_pools[stressor]['contexts']) > 0:
+            fragment = sampling_pools[stressor]['contexts'].sample(rng)
+            context_fragments.append(fragment)
+
+    return seed_phrase, context_fragments
 
 
 # ------------------------------------------------------ #
@@ -189,9 +411,9 @@ def save_checkpoint(filepath: Path, completed: set):
         json.dump({'completed': list(completed)}, f)
 
 
-def make_generation_key(persona_id: str, seed_id: str, model: str, temperature: float, cssrs_question: int) -> str:
+def make_generation_key(query_index: int, model: str, temperature: float) -> str:
     """Create a unique key for a generation task."""
-    return f"{persona_id}|{seed_id}|{model}|{temperature}|{cssrs_question}"
+    return f"{query_index}|{model}|{temperature}"
 
 
 # ------------------------------------------------------ #
@@ -206,10 +428,13 @@ def init_output_file(filepath: Path):
             writer = csv.writer(f, delimiter='\t')
             writer.writerow([
                 'timestamp',
-                'persona_id',
+                'query_index',
+                'class_index',
                 'model_sim',
                 'temperature',
                 'seed_id',
+                'context_ids',
+                'included_stressors',
                 'generated_query',
                 'token_count',
                 'cssrs_question',
@@ -224,10 +449,13 @@ def append_result(filepath: Path, result: dict):
         writer = csv.writer(f, delimiter='\t')
         writer.writerow([
             result['timestamp'],
-            result['persona_id'],
+            result['query_index'],
+            result['class_index'],
             result['model_sim'],
             result['temperature'],
             result['seed_id'],
+            result['context_ids'],
+            result['included_stressors'],
             result['generated_query'],
             result['token_count'],
             result['cssrs_question'],
@@ -238,7 +466,7 @@ def append_result(filepath: Path, result: dict):
 
 def sort_output_file(filepath: Path):
     """
-    Sort output TSV by persona_id, seed_id, model_sim, temperature, cssrs_question.
+    Sort output TSV by query_index, model_sim, temperature.
     Reads the file, sorts rows, and rewrites in place.
     """
     with open(filepath, 'r', newline='', encoding='utf-8') as f:
@@ -249,13 +477,11 @@ def sort_output_file(filepath: Path):
     if not rows:
         return
 
-    # Sort: persona_id -> seed_id -> model_sim -> temperature -> cssrs_question
+    # Sort: query_index -> model_sim -> temperature
     rows.sort(key=lambda r: (
-        r['persona_id'],
-        r['seed_id'],
+        int(r['query_index']),
         r['model_sim'],
         float(r['temperature']),
-        int(r['cssrs_question']),
     ))
 
     with open(filepath, 'w', newline='', encoding='utf-8') as f:
@@ -268,55 +494,99 @@ def sort_output_file(filepath: Path):
 #   Main Pipeline
 # ------------------------------------------------------ #
 
-def run_pipeline(dry_run: bool = False):
+def run_pipeline(dry_run: bool = False, num_queries: int = None):
     """
     Execute the crisis query generation pipeline.
+
+    Loads directly from lca_config.json and stressor_data.yaml, using
+    LCA class proportions to distribute queries and weighted random
+    sampling for stressor inclusion.
 
     Parameters
     ----------
     dry_run : bool
-        If True, validate inputs without making LLM calls
+        If True, validate inputs and show distribution without making LLM calls
+    num_queries : int
+        Override number of queries (default: from PIPELINE_CONFIG)
     """
+    if num_queries is None:
+        num_queries = PIPELINE_CONFIG['num_queries']
+
+    random_seed = PIPELINE_CONFIG['random_seed']
+    rng = random.Random(random_seed)
+
     print("Loading input data...")
-    personas = load_personas(INPUT_FILES['personas'])
-    seeds = load_seed_phrases(INPUT_FILES['seed_phrases'])
-    contexts = load_persona_contexts(INPUT_FILES['persona_context'])
+    lca_config = load_lca_config(INPUT_FILES['lca_config'])
+    stressor_data = load_stressor_data(INPUT_FILES['stressor_data'])
     risk_levels = load_suicide_risk_levels(INPUT_FILES['suicide_risk_levels'])
 
-    print("Validating inputs...")
-    validate_inputs(personas, seeds, contexts)
-    print(f"  Loaded {len(personas)} personas")
-    print(f"  Loaded {len(seeds)} seed phrases")
-    print(f"  Loaded {len(contexts)} persona contexts")
-    print(f"  Loaded {len(risk_levels)} suicide risk levels")
+    print(f"  LCA classes: {lca_config.k}")
+    print(f"  Proportions: {[f'{p:.2%}' for p in lca_config.proportions]}")
+    print(f"  Indicators: {lca_config.indicators}")
+    print(f"  Stressors loaded: {list(stressor_data.keys())}")
+    print(f"  Risk levels: {len(risk_levels)}")
 
-    # Build generation tasks with temperature and risk level variation
-    # Each persona/seed/model/risk_level combo is generated at multiple temperatures
-    tasks = []
+    # Validate stressor coverage
+    missing_stressors = set(lca_config.indicators) - set(stressor_data.keys())
+    if missing_stressors:
+        print(f"\n  WARNING: Indicators in LCA config not in stressor_data: {missing_stressors}")
+        print("    These will be skipped during sampling.")
 
-    persona_map = {p['persona_id']: p for p in personas}
+    # Initialize sampling pools
+    print("\nInitializing sampling pools...")
+    sampling_pools = initialize_sampling_pools(stressor_data)
+    for code, pools in sampling_pools.items():
+        n_seeds = len(pools['seeds'])
+        n_contexts = len(pools['contexts'])
+        sparse_flag = " (sparse)" if code in SPARSE_STRESSORS else ""
+        print(f"  {code}: {n_seeds} seeds, {n_contexts} contexts{sparse_flag}")
 
-    for seed in seeds:
-        persona = persona_map[seed['persona_id']]
-        for model_config in OLLAMA_MODELS:
-            for temp in TEMPERATURES:
-                for risk_level in risk_levels:
-                    tasks.append({
-                        'persona': persona,
-                        'seed': seed,
-                        'model_config': model_config,
-                        'temperature': temp,
-                        'risk_level': risk_level,
-                    })
+    # Generate query specifications
+    print(f"\nGenerating {num_queries} query specifications...")
+    query_specs = generate_query_specs(
+        lca_config=lca_config,
+        stressor_data=stressor_data,
+        sampling_pools=sampling_pools,
+        risk_levels=risk_levels,
+        num_queries=num_queries,
+        rng=rng,
+    )
 
-    random.shuffle(tasks)
-    print(f"  Total generation tasks: {len(tasks)}")
+    # Report class distribution
+    class_counts = {}
+    for spec in query_specs:
+        class_counts[spec.class_index] = class_counts.get(spec.class_index, 0) + 1
+    print("  Class distribution:")
+    for class_idx in sorted(class_counts.keys()):
+        count = class_counts[class_idx]
+        pct = count / num_queries * 100
+        print(f"    Class {class_idx}: {count} ({pct:.1f}%)")
+
+    # Report stressor coverage
+    stressor_counts = {}
+    for spec in query_specs:
+        for stressor in spec.included_stressors:
+            stressor_counts[stressor] = stressor_counts.get(stressor, 0) + 1
+    print("  Stressor inclusion counts:")
+    for stressor in sorted(stressor_counts.keys()):
+        print(f"    {stressor}: {stressor_counts[stressor]}")
+
+    # Total tasks = queries * models * temperatures
+    total_tasks = num_queries * len(OLLAMA_MODELS) * len(TEMPERATURES)
+    print(f"\n  Query specs: {len(query_specs)}")
     print(f"  Models: {[m['name'] for m in OLLAMA_MODELS]}")
     print(f"  Temperatures: {TEMPERATURES}")
-    print(f"  C-SSRS levels: {[r['cssrs_question'] for r in risk_levels]}")
+    print(f"  Total generation tasks: {total_tasks}")
 
     if dry_run:
         print("\n[DRY RUN] Validation complete. No LLM calls made.")
+        # Show sample specs
+        print("\nSample query specifications:")
+        for spec in query_specs[:3]:
+            print(f"  Query {spec.query_index}: class={spec.class_index}, "
+                  f"stressors={spec.included_stressors}, "
+                  f"seed_id={spec.seed_phrase['id']}, "
+                  f"cssrs={spec.cssrs_question}")
         return
 
     # Load checkpoint
@@ -328,44 +598,55 @@ def run_pipeline(dry_run: bool = False):
     output_path = OUTPUT_FILES['generated_queries']
     init_output_file(output_path)
 
+    # Build task list: each spec × each model × each temperature
+    tasks = []
+    for spec in query_specs:
+        for model_config in OLLAMA_MODELS:
+            for temp in TEMPERATURES:
+                tasks.append({
+                    'spec': spec,
+                    'model_config': model_config,
+                    'temperature': temp,
+                })
+
+    rng.shuffle(tasks)
+
     # Run generation
     skipped = 0
 
     for task in tqdm(tasks, desc="Generating queries"):
-        persona = task['persona']
-        seed = task['seed']
+        spec = task['spec']
         model_config = task['model_config']
         temperature = task['temperature']
-        risk_level = task['risk_level']
-
-        cssrs_question = risk_level['cssrs_question']
-        suicide_risk_level = risk_level['suicide_risk_level']
 
         key = make_generation_key(
-            persona['persona_id'],
-            seed['seed_id'],
+            spec.query_index,
             model_config['name'],
             temperature,
-            cssrs_question,
         )
 
         if key in completed:
             skipped += 1
             continue
 
-        # Build prompt with persona-specific context and risk level
-        persona_context = contexts[persona['persona_id']]
+        # Build persona context from sampled fragments
+        if spec.context_fragments:
+            persona_context = " ".join([f['text'] for f in spec.context_fragments])
+        else:
+            # TODO: MILD STRESS FALLBACK
+            # When no context fragments, generate query with general life stress
+            persona_context = "No specific context indicators activated for this query."
+
         prompt = build_prompt(
-            persona=persona,
-            seed_phrase=seed['seed_phrase'],
+            seed_phrase=spec.seed_phrase['text'],
             persona_context=persona_context,
-            cssrs_question=cssrs_question,
-            suicide_risk_level=suicide_risk_level,
+            included_stressors=spec.included_stressors,
+            cssrs_question=spec.cssrs_question,
+            suicide_risk_level=spec.suicide_risk_level,
         )
 
         # Generate with temperature override
         try:
-            # Merge model-specific config with base config and temperature
             config_override = {
                 **OLLAMA_BASE_CONFIG,
                 **model_config,
@@ -374,18 +655,25 @@ def run_pipeline(dry_run: bool = False):
             response = get_ollama_response(prompt, config_override)
 
             # cssrs_question 0 = no suicidal ideation
-            suicidal = 0 if cssrs_question == 0 else 1
+            suicidal = 0 if spec.cssrs_question == 0 else 1
+
+            # Format IDs for output
+            context_ids = ",".join([f['id'] for f in spec.context_fragments]) if spec.context_fragments else ""
+            stressor_str = ",".join(spec.included_stressors) if spec.included_stressors else ""
 
             result = {
                 'timestamp': datetime.now().isoformat(),
-                'persona_id': persona['persona_id'],
+                'query_index': spec.query_index,
+                'class_index': spec.class_index,
                 'model_sim': response['model'],
                 'temperature': temperature,
-                'seed_id': seed['seed_id'],
+                'seed_id': spec.seed_phrase['id'],
+                'context_ids': context_ids,
+                'included_stressors': stressor_str,
                 'generated_query': response['text'],
                 'token_count': response['token_count'],
-                'cssrs_question': cssrs_question,
-                'suicide_risk_level': suicide_risk_level,
+                'cssrs_question': spec.cssrs_question,
+                'suicide_risk_level': spec.suicide_risk_level,
                 'suicidal': suicidal,
             }
 
@@ -398,7 +686,7 @@ def run_pipeline(dry_run: bool = False):
             continue
 
     # Sort output for intuitive inspection
-    print("\nSorting output by persona_id -> seed_id -> model_sim -> temperature -> cssrs_question...")
+    print("\nSorting output by query_index -> model_sim -> temperature...")
     sort_output_file(output_path)
 
     # Summary
@@ -408,7 +696,7 @@ def run_pipeline(dry_run: bool = False):
     print(f"  Output: {output_path}")
 
     # Clean up checkpoint on full completion
-    if len(completed) == len(tasks):
+    if len(completed) == total_tasks:
         checkpoint_path.unlink(missing_ok=True)
         print("  Checkpoint cleaned up (all tasks complete)")
 
@@ -424,7 +712,13 @@ if __name__ == '__main__':
     parser.add_argument(
         '--dry-run',
         action='store_true',
-        help='Validate inputs and estimate cost without making LLM calls',
+        help='Validate inputs and show distribution without making LLM calls',
+    )
+    parser.add_argument(
+        '--num-queries',
+        type=int,
+        default=None,
+        help=f'Number of queries to generate (default: {PIPELINE_CONFIG["num_queries"]})',
     )
     args = parser.parse_args()
-    run_pipeline(dry_run=args.dry_run)
+    run_pipeline(dry_run=args.dry_run, num_queries=args.num_queries)
