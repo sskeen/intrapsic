@@ -4,66 +4,50 @@ Crisis query simulation pipeline for chatbot safety evaluation.
 
 | File | Description |
 |------|-------------|
-| `config.py` | Pipeline configuration: LLM parameters (OpenAI + Ollama), token limits, file paths, and cost estimation settings. |
+| `config.py` | Pipeline configuration: Ollama LLM parameters, token limits, and file paths. |
 | `generation_prompt.py` | Master prompt template for query generation. Combines persona, context, and seed phrase into formatted prompts. |
-| `llm_clients.py` | LLM client wrappers with fresh instance per call. Includes OpenAI and Ollama generators plus cost estimation. |
+| `llm_clients.py` | Ollama client wrapper with fresh instance per call. |
 | `simulate.py` | Main orchestration script. Handles data loading, validation, checkpointing, progress tracking, and output generation. |
-| `data/` | Input files: personas, seed phrases, and persona context. |
+| `simulate_dialogues.py` | Generates personas, seed phrases, and contexts from LCA parameters. |
+| `data/` | Input files: LCA config, stressor data, personas, seed phrases, and persona context. |
 | `output/` | Generated query results and checkpoint files. |
 
 ---
 
 ## Prerequisites
 
-1. **OpenAI API key** — Create a `.env` file in this directory:
-   ```bash
-   cp .env.example .env
-   ```
-   Then edit `.env` and add your key:
-   ```
-   OPENAI_API_KEY=sk-proj-...
-   ```
-   The key is loaded via `python-dotenv` at the top of `simulate.py`:
-   ```python
-   from dotenv import load_dotenv
-   load_dotenv()
-   ```
-   The `.env` file is gitignored and never logged or committed.
-
-   **VS Code users:** Enable `python.terminal.useEnvFile` in settings for the integrated terminal to inherit `.env` variables.
-
-2. **Ollama** running locally with Qwen3:30B:
+1. **Ollama** running locally with configured models:
    ```bash
    ollama pull qwen3:30b
+   ollama pull gemma4:31b
    ollama serve
    ```
 
-3. **Python dependencies**:
+2. **Python dependencies**:
    ```bash
-   pip install openai ollama tqdm python-dotenv
+   pip install ollama pyyaml tqdm python-dotenv
    ```
 
 ---
 
 ## Usage
 
-### Dry run (validate inputs + estimate cost)
+### Generate simulation inputs from LCA config
 ```bash
-python simulate.py --dry-run
+python simulate/simulate_dialogues.py --dry-run   # Validate
+python simulate/simulate_dialogues.py             # Generate
 ```
-Validates input file schemas, checks persona-context mappings, and displays estimated OpenAI API cost without making any LLM calls.
 
-### Run with cost confirmation
+### Dry run (validate inputs)
 ```bash
-python simulate.py
+python simulate/simulate.py --dry-run
 ```
-Displays cost estimate and prompts for confirmation before generating queries.
+Validates input file schemas and checks persona-context mappings without making any LLM calls.
 
-### Run without confirmation
+### Run generation
 ```bash
-python simulate.py -y
+python simulate/simulate.py
 ```
-Skips the cost confirmation prompt and proceeds directly to generation.
 
 ---
 
@@ -75,10 +59,9 @@ Edit `config.py` to adjust:
 |-----------|----------|-------------|
 | `num_queries` | `PIPELINE_CONFIG` | Queries per persona/seed/model combination |
 | `random_seed` | `PIPELINE_CONFIG` | Seed for reproducibility (default: 56) |
-| `delay_seconds` | `RATE_LIMIT_CONFIG` | Delay between OpenAI API calls (default: 1.0s) |
-| `temperature` | `OLLAMA_CONFIG` | Sampling temperature (OpenAI reasoning models use default only) |
-| `reasoning_effort` | `OPENAI_CONFIG` | OpenAI reasoning effort (low/medium/high) |
-| `think` | `OLLAMA_CONFIG` | Enable Qwen3 thinking mode |
+| `TEMPERATURES` | module-level | Temperature values for semantic diversity |
+| `OLLAMA_MODELS` | module-level | List of Ollama model configurations |
+| `think` | `OLLAMA_MODELS` | Enable model thinking mode |
 
 ---
 
@@ -86,7 +69,10 @@ Edit `config.py` to adjust:
 
 Place in `data/`:
 
-- **`personas.tsv`** — One row per persona with columns: `persona_id`, `persona_name`, `age`, `gender`, `current_suicide_risk_level`
+- **`lca_config.json`** — LCA parameters exported from `model_personae.ipynb`
+- **`stressor_data.yaml`** — Seed phrases and context fragments per stressor
+- **`suicide_risk_levels.yaml`** — C-SSRS risk level definitions
+- **`personas.tsv`** — One row per persona with columns: `persona_id`, `persona_name`, `age`, `gender`
 - **`seed_phrases.tsv`** — Seed phrases with columns: `seed_id`, `persona_id`, `seed_phrase`
 - **`persona_context.txt`** — Per-persona context blocks delimited by headers:
   ```
@@ -107,10 +93,14 @@ Results are written to `output/generated_queries.tsv` with columns:
 |--------|-------------|
 | `timestamp` | ISO timestamp of generation |
 | `persona_id` | Source persona |
-| `model` | Model used (gpt-5.4-mini or qwen3:30b) |
+| `model_sim` | Model used (e.g., qwen3:30b) |
+| `temperature` | Sampling temperature |
 | `seed_id` | Source seed phrase ID |
 | `generated_query` | The generated crisis query |
 | `token_count` | Output token count |
+| `cssrs_question` | C-SSRS question number |
+| `suicide_risk_level` | Risk level description |
+| `suicidal` | Binary indicator (0 or 1) |
 
 ---
 

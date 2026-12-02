@@ -1,10 +1,10 @@
 # ------------------------------------------------------ #
 #
-#   pipeline.py
+#   simulate.py
 #
 #   Main orchestration script for crisis query simulation.
-#   Generates queries using dual LLM backends with
-#   checkpointing, cost estimation, and progress tracking.
+#   Generates queries using Ollama LLM backends with
+#   checkpointing and progress tracking.
 #
 #   Simone J. Skeen x Claude Code (09-30-2026)
 #
@@ -35,11 +35,7 @@ from config import (
     OLLAMA_BASE_CONFIG,
 )
 from generation_prompt import build_prompt
-from llm_clients import (
-    # get_openai_response,  # Commented out - using Ollama models only
-    get_ollama_response,
-    # estimate_openai_cost,  # Commented out - using Ollama models only
-)
+from llm_clients import get_ollama_response
 
 
 # ------------------------------------------------------ #
@@ -272,16 +268,14 @@ def sort_output_file(filepath: Path):
 #   Main Pipeline
 # ------------------------------------------------------ #
 
-def run_pipeline(dry_run: bool = False, skip_cost_confirm: bool = False):
+def run_pipeline(dry_run: bool = False):
     """
     Execute the crisis query generation pipeline.
 
     Parameters
     ----------
     dry_run : bool
-        If True, validate inputs and estimate cost without making LLM calls
-    skip_cost_confirm : bool
-        If True, skip cost confirmation prompt
+        If True, validate inputs without making LLM calls
     """
     print("Loading input data...")
     personas = load_personas(INPUT_FILES['personas'])
@@ -320,22 +314,6 @@ def run_pipeline(dry_run: bool = False, skip_cost_confirm: bool = False):
     print(f"  Models: {[m['name'] for m in OLLAMA_MODELS]}")
     print(f"  Temperatures: {TEMPERATURES}")
     print(f"  C-SSRS levels: {[r['cssrs_question'] for r in risk_levels]}")
-
-    # # Cost estimation for OpenAI calls (commented out - using Ollama models only)
-    # openai_tasks = len([t for t in tasks if t['model'] == 'openai'])
-    # if openai_tasks > 0:
-    #     cost_estimate = estimate_openai_cost(openai_tasks)
-    #     print("\nOpenAI Cost Estimate:")
-    #     print(f"  Generations: {cost_estimate['num_generations']}")
-    #     print(f"  Est. input tokens: {cost_estimate['total_input_tokens']:,}")
-    #     print(f"  Est. output tokens: {cost_estimate['total_output_tokens']:,}")
-    #     print(f"  Est. total cost: ${cost_estimate['total_cost']:.4f}")
-    #
-    #     if not skip_cost_confirm and not dry_run:
-    #         confirm = input("\nProceed with generation? [y/N]: ")
-    #         if confirm.lower() != 'y':
-    #             print("Aborted by user.")
-    #             return
 
     if dry_run:
         print("\n[DRY RUN] Validation complete. No LLM calls made.")
@@ -448,11 +426,5 @@ if __name__ == '__main__':
         action='store_true',
         help='Validate inputs and estimate cost without making LLM calls',
     )
-    parser.add_argument(
-        '-y', '--yes',
-        action='store_true',
-        help='Skip cost confirmation prompt',
-    )
-
     args = parser.parse_args()
-    run_pipeline(dry_run=args.dry_run, skip_cost_confirm=args.yes)
+    run_pipeline(dry_run=args.dry_run)

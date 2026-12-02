@@ -11,8 +11,6 @@
 #
 # ------------------------------------------------------ #
 
-### NOTE 10/19: C-SSRS few-shot intermittent until initial test sim
-
 GENERATION_PROMPT = '''
 # Task
 You are engaged in a clinical roleplay as a human user interacting with an AI chatbot 

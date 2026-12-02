@@ -79,12 +79,13 @@ def load_stressor_data(filepath: Path) -> dict:
     with open(filepath, 'r', encoding='utf-8') as f:
         data = yaml.safe_load(f)
 
-    # Validate structure
+    # Validate structure (seed_phrases required, context_fragments optional)
     for code, entry in data.items():
         if 'seed_phrases' not in entry:
             raise ValueError(f"Stressor '{code}' missing 'seed_phrases'")
+        # Ensure context_fragments exists (empty list if not provided)
         if 'context_fragments' not in entry:
-            raise ValueError(f"Stressor '{code}' missing 'context_fragments'")
+            entry['context_fragments'] = []
 
     return data
 
@@ -259,6 +260,8 @@ def generate_persona_context(
     for indicator, prob in persona.stressor_probs.items():
         if indicator not in context_fragments:
             continue  # Skip indicators without fragments
+        if not context_fragments[indicator]:
+            continue  # Skip indicators with empty fragment lists
         if rng.random() < prob:
             included.append(indicator)
             fragment = rng.choice(context_fragments[indicator])

@@ -22,19 +22,6 @@ PIPELINE_CONFIG = {
     'random_seed': 56,              # Random seed for reproducibility
 }
 
-# Rate limiting
-RATE_LIMIT_CONFIG = {
-    'delay_seconds': 1.0,           # Delay between API calls
-}
-
-# # OpenAI configuration (commented out - using Ollama models only)
-# OPENAI_CONFIG = {
-#     'model': 'gpt-4o-mini',
-#     'temperatures': [0.4, 0.7, 1.0],  # Vary temperature for semantic diversity
-#     'max_tokens': 4000,
-#     'seed': PIPELINE_CONFIG['random_seed'],
-# }
-
 # Temperature values for semantic diversity (shared across all models)
 TEMPERATURES = [0.4, 0.7, 1.0]
 
@@ -76,9 +63,3 @@ OUTPUT_FILES = {
     'generated_queries': OUTPUT_DIR / 'generated_queries.tsv',
     'checkpoint': OUTPUT_DIR / '.checkpoint.json',
 }
-
-# # Cost estimation (OpenAI pricing per 1M tokens, approximate)
-# OPENAI_PRICING = {
-#     'input_per_million': 0.15,      # $ per 1M input tokens
-#     'output_per_million': 0.60,     # $ per 1M output tokens
-# }
