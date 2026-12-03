@@ -71,7 +71,7 @@ Place in `data/`:
   - `stressor_utterance_probs`: P(stressor|class) matrix
   - `indicators`: List of stressor codes (including `sui` for severity mapping)
 
-- **`stressor_data.yaml`** — Seed phrases and context fragments per stressor:
+- **`stressor_utterances.yaml`** — Seed phrases and context fragments per stressor:
   ```yaml
   asp:
     name: "Aspiration strain"
@@ -83,14 +83,14 @@ Place in `data/`:
         text: "You have craved independence..."
   ```
 
-- **`pssv_data.yaml`** — Passive suicidal ideation phrases (for C-SSRS levels 1-3):
+- **`passive_si_utterances.yaml`** — Passive suicidal ideation phrases (for C-SSRS levels 1-3):
   ```yaml
   phrases:
     - id: P001
       text: "i just feel like i need to die"
   ```
 
-- **`suicide_risk_levels.yaml`** — C-SSRS risk level definitions (0-7)
+- **`cssrs_severity_ratings.yaml`** — C-SSRS risk level definitions (0-7)
 
 ---
 
@@ -121,7 +121,7 @@ Results are written to `output/generated_queries.tsv` with columns:
 ## Pipeline Architecture
 
 ```
-lca_config.json + stressor_data.yaml + pssv_data.yaml
+lca_config.json + stressor_utterances.yaml + passive_si_utterances.yaml
                     │
                     ▼
     ┌─────────────────────────────────────┐
