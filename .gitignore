@@ -13,6 +13,9 @@ readymade/processed
 # macOS
 .DS_Store
 
+# Prelim query gen
+generated_queries.tsv
+
 # Python
 __pycache__/
 *.pyc

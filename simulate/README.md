@@ -8,7 +8,6 @@ Crisis query simulation pipeline for chatbot safety evaluation.
 | `generation_prompt.py` | Master prompt template for query generation. Combines context fragments and seed phrase into formatted prompts. |
 | `llm_clients.py` | Ollama client wrapper with fresh instance per call. |
 | `simulate.py` | Main orchestration script. Loads LCA config and stressor data, generates query specs by class proportion, and runs LLM generation with checkpointing. |
-| `simulate_dialogues.py` | (Legacy) Generates intermediate persona files from LCA parameters. |
 | `data/` | Input files: LCA config, stressor data, and C-SSRS risk levels. |
 | `output/` | Generated query results and checkpoint files. |
 
