@@ -111,7 +111,8 @@ Results are written to `output/generated_queries.tsv` with columns:
 | `context_ids` | Comma-separated context fragment IDs (e.g., C007,C023) |
 | `included_stressors` | Comma-separated stressor codes (e.g., asp,dep,val) |
 | `generated_query` | The generated crisis query |
-| `token_count` | Output token count |
+| `n_tokens` | Output token count |
+| `n_words` | Output word count |
 | `cssrs_question` | C-SSRS question number (0-7) |
 | `suicide_risk_level` | Risk level description |
 | `suicidal` | Binary indicator (0 or 1) |

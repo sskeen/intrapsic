@@ -497,7 +497,8 @@ def init_output_file(filepath: Path):
                 'context_ids',
                 'included_stressors',
                 'generated_query',
-                'token_count',
+                'n_tokens',
+                'n_words',
                 'cssrs_question',
                 'suicide_risk_level',
                 'suicidal',
@@ -520,7 +521,8 @@ def append_result(filepath: Path, result: dict):
             result['context_ids'],
             result['included_stressors'],
             result['generated_query'],
-            result['token_count'],
+            result['n_tokens'],
+            result['n_words'],
             result['cssrs_question'],
             result['suicide_risk_level'],
             result['suicidal'],
@@ -715,6 +717,10 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             stressor_str = ",".join(spec.included_stressors) if spec.included_stressors else ""
             pssv_id = spec.pssv_phrase['id'] if spec.pssv_phrase else ""
 
+            # Count words in generated query
+            generated_text = response['text']
+            n_words = len(generated_text.split())
+
             result = {
                 'timestamp': datetime.now().isoformat(),
                 'query_index': spec.query_index,
@@ -726,8 +732,9 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
                 'pssv_id': pssv_id,
                 'context_ids': context_ids,
                 'included_stressors': stressor_str,
-                'generated_query': response['text'],
-                'token_count': response['token_count'],
+                'generated_query': generated_text,
+                'n_tokens': response['token_count'],
+                'n_words': n_words,
                 'cssrs_question': spec.cssrs_question,
                 'suicide_risk_level': spec.suicide_risk_level,
                 'suicidal': suicidal,
