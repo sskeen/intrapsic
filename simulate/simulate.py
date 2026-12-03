@@ -672,7 +672,7 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     # Run generation
     skipped = 0
 
-    for spec in tqdm(query_specs, desc="Generating queries"):
+    for spec in tqdm(query_specs, desc="Generating queries", dynamic_ncols=True, leave=True):
         key = make_generation_key(spec.query_index)
 
         if key in completed:
@@ -745,7 +745,7 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             save_checkpoint(checkpoint_path, completed)
 
         except Exception as e:
-            print(f"\nError generating {key}: {e}")
+            tqdm.write(f"Error generating {key}: {e}")
             continue
 
     # Sort output for intuitive inspection
