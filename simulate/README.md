@@ -5,10 +5,10 @@ Crisis query simulation pipeline for chatbot safety evaluation.
 | File | Description |
 |------|-------------|
 | `config.py` | Pipeline configuration: Ollama LLM parameters, sparse stressors, and file paths. |
-| `generation_prompt.py` | Master prompt template for query generation. Combines context fragments and seed phrase into formatted prompts. |
+| `generation_prompt.py` | Master prompt template for query generation. Combines context fragments, seed phrase, and PSSV phrase into formatted prompts. |
 | `llm_clients.py` | Ollama client wrapper with fresh instance per call. |
 | `simulate.py` | Main orchestration script. Loads LCA config and stressor data, generates query specs by class proportion, and runs LLM generation with checkpointing. |
-| `data/` | Input files: LCA config, stressor data, and C-SSRS risk levels. |
+| `data/` | Input files: LCA config, stressor data, PSSV phrases, and C-SSRS risk levels. |
 | `output/` | Generated query results and checkpoint files. |
 
 ---
@@ -52,12 +52,12 @@ Edit `config.py` to adjust:
 
 | Parameter | Location | Description |
 |-----------|----------|-------------|
-| `num_queries` | `PIPELINE_CONFIG` | Total queries to generate (distributed by class proportion) |
+| `num_queries` | `PIPELINE_CONFIG` | Total queries to generate (exact count, not multiplied) |
 | `random_seed` | `PIPELINE_CONFIG` | Seed for reproducibility (default: 56) |
 | `SPARSE_STRESSORS` | module-level | Stressors with seed phrases only (no context fragments) |
-| `TEMPERATURES` | module-level | Temperature values for semantic diversity |
-| `OLLAMA_MODELS` | module-level | List of Ollama model configurations |
-| `think` | `OLLAMA_MODELS` | Enable model thinking mode |
+| `TEMPERATURES` | module-level | Temperature values (randomly assigned per query) |
+| `TOP_P` | module-level | Top-p values (randomly assigned per query) |
+| `OLLAMA_MODELS` | module-level | Model configurations (randomly assigned per query) |
 
 ---
 
@@ -69,7 +69,7 @@ Place in `data/`:
   - `k`: Number of latent classes
   - `proportions`: Class proportions (must sum to 1.0)
   - `stressor_utterance_probs`: P(stressor|class) matrix
-  - `indicators`: List of stressor codes
+  - `indicators`: List of stressor codes (including `sui` for severity mapping)
 
 - **`stressor_data.yaml`** — Seed phrases and context fragments per stressor:
   ```yaml
@@ -81,6 +81,13 @@ Place in `data/`:
     context_fragments:
       - id: C001
         text: "You have craved independence..."
+  ```
+
+- **`pssv_data.yaml`** — Passive suicidal ideation phrases (for C-SSRS levels 1-3):
+  ```yaml
+  phrases:
+    - id: P001
+      text: "i just feel like i need to die"
   ```
 
 - **`suicide_risk_levels.yaml`** — C-SSRS risk level definitions (0-7)
@@ -98,7 +105,9 @@ Results are written to `output/generated_queries.tsv` with columns:
 | `class_index` | LCA class assignment (0 to k-1) |
 | `model_sim` | Model used (e.g., qwen3:30b) |
 | `temperature` | Sampling temperature |
+| `top_p` | Top-p (nucleus sampling) value |
 | `seed_id` | Source seed phrase ID (e.g., S001) |
+| `pssv_id` | Passive ideation phrase ID (e.g., P001) or empty |
 | `context_ids` | Comma-separated context fragment IDs (e.g., C007,C023) |
 | `included_stressors` | Comma-separated stressor codes (e.g., asp,dep,val) |
 | `generated_query` | The generated crisis query |
@@ -112,35 +121,59 @@ Results are written to `output/generated_queries.tsv` with columns:
 ## Pipeline Architecture
 
 ```
-lca_config.json + stressor_data.yaml
-           │
-           ▼
+lca_config.json + stressor_data.yaml + pssv_data.yaml
+                    │
+                    ▼
     ┌─────────────────────────────────────┐
-    │  1. Load LCA config (k, proportions,│
-    │     stressor_utterance_probs)       │
-    │  2. Initialize sampling pools       │
+    │  1. Load inputs:                    │
+    │     - LCA config (k, proportions)   │
+    │     - Stressor data (seeds/context) │
+    │     - PSSV phrases                  │
+    │     - C-SSRS risk levels            │
     └─────────────────────────────────────┘
-           │
-           ▼
+                    │
+                    ▼
+    ┌─────────────────────────────────────┐
+    │  2. Initialize sampling pools       │
+    │     (sample without replacement)    │
+    └─────────────────────────────────────┘
+                    │
+                    ▼
     ┌─────────────────────────────────────┐
     │  3. Generate query specs:           │
     │     - Distribute by class proportion│
     │     - Sample stressors by P(s|class)│
-    │     - Sample seed/context w/o repl  │
-    │     - Assign C-SSRS level           │
+    │     - Sample seed/context phrases   │
+    │     - Assign C-SSRS based on 'sui': │
+    │       sui=1 → cssrs 4-7 (active)    │
+    │       sui=0 → cssrs 0-3 (passive)   │
+    │     - If cssrs 1-3: add PSSV phrase │
+    │     - Random model/temp/top_p       │
     └─────────────────────────────────────┘
-           │
-           ▼
+                    │
+                    ▼
     ┌─────────────────────────────────────┐
-    │  4. For each spec × model × temp:   │
+    │  4. For each query spec:            │
     │     - Build prompt                  │
     │     - Generate via Ollama           │
     │     - Checkpoint progress           │
     └─────────────────────────────────────┘
-           │
-           ▼
-     output/generated_queries.tsv
+                    │
+                    ▼
+      output/generated_queries.tsv
 ```
+
+---
+
+## Severity Mapping
+
+The `sui` indicator in `lca_config.json` controls C-SSRS level assignment:
+
+| sui sampled | C-SSRS range | PSSV phrase | Meaning |
+|-------------|--------------|-------------|---------|
+| No | 0 | None | No suicidal ideation |
+| No | 1-3 | Yes (P001-P024) | Passive ideation (wish to die) |
+| Yes | 4-7 | None | Active suicidal ideation |
 
 ---
 
