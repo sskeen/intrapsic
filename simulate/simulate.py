@@ -85,8 +85,12 @@ class QuerySpec:
     included_stressors: list
     seed_phrase: dict           # {"id": "S001", "text": "..."}
     context_fragments: list     # [{"id": "C001", "text": "..."}, ...]
+    pssv_phrase: dict | None    # {"id": "P001", "text": "..."} for cssrs 1-3, else None
     cssrs_question: int
     suicide_risk_level: str
+    model_config: dict          # Randomly assigned from OLLAMA_MODELS
+    temperature: float          # Randomly assigned from TEMPERATURES
+    top_p: float                # Randomly assigned from TOP_P
 
 
 # ------------------------------------------------------ #
@@ -214,6 +218,21 @@ def load_suicide_risk_levels(filepath: Path) -> list[dict]:
     return levels
 
 
+def load_pssv_data(filepath: Path) -> list[dict]:
+    """
+    Load passive suicidal ideation phrases from YAML file.
+
+    Returns
+    -------
+    list[dict]
+        List of dicts with 'id' and 'text' keys
+    """
+    with open(filepath, 'r', encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+
+    return data['phrases']
+
+
 # ------------------------------------------------------ #
 #   Sampling Pool Initialization
 # ------------------------------------------------------ #
@@ -249,7 +268,11 @@ def generate_query_specs(
     lca_config: LCAConfig,
     stressor_data: dict,
     sampling_pools: dict,
+    pssv_pool: SamplingPool,
     risk_levels: list[dict],
+    models: list[dict],
+    temperatures: list[float],
+    top_p_values: list[float],
     num_queries: int,
     rng: random.Random,
 ) -> list[QuerySpec]:
@@ -260,6 +283,8 @@ def generate_query_specs(
     1. Assign to class based on proportions
     2. Sample stressors using P(stressor|class)
     3. Sample seed phrase and context fragments without replacement
+    4. If cssrs 1-3 (passive ideation), sample PSSV phrase
+    5. Randomly assign model, temperature, and top_p
 
     Parameters
     ----------
@@ -269,8 +294,16 @@ def generate_query_specs(
         Loaded stressor data with seed phrases and context fragments
     sampling_pools : dict
         Initialized sampling pools for each stressor
+    pssv_pool : SamplingPool
+        Pool of passive suicidal ideation phrases
     risk_levels : list[dict]
         C-SSRS risk level definitions
+    models : list[dict]
+        Available Ollama model configurations
+    temperatures : list[float]
+        Available temperature values
+    top_p_values : list[float]
+        Available top_p values
     num_queries : int
         Total number of queries to generate
     rng : random.Random
@@ -331,14 +364,30 @@ def generate_query_specs(
                 valid_levels = [r for r in risk_levels if r['cssrs_question'] <= 3]
             risk_level = rng.choice(valid_levels)
 
+            # Sample PSSV phrase for passive ideation (cssrs 1-3)
+            cssrs_q = risk_level['cssrs_question']
+            if 1 <= cssrs_q <= 3:
+                pssv_phrase = pssv_pool.sample(rng)
+            else:
+                pssv_phrase = None
+
+            # Randomly assign model, temperature, and top_p
+            model_config = rng.choice(models)
+            temperature = rng.choice(temperatures)
+            top_p = rng.choice(top_p_values)
+
             spec = QuerySpec(
                 query_index=query_index,
                 class_index=class_idx,
                 included_stressors=included_stressors,
                 seed_phrase=seed_phrase,
                 context_fragments=context_fragments,
+                pssv_phrase=pssv_phrase,
                 cssrs_question=risk_level['cssrs_question'],
                 suicide_risk_level=risk_level['suicide_risk_level'],
+                model_config=model_config,
+                temperature=temperature,
+                top_p=top_p,
             )
             specs.append(spec)
             query_index += 1
@@ -421,9 +470,9 @@ def save_checkpoint(filepath: Path, completed: set):
         json.dump({'completed': list(completed)}, f)
 
 
-def make_generation_key(query_index: int, model: str, temperature: float, top_p: float) -> str:
+def make_generation_key(query_index: int) -> str:
     """Create a unique key for a generation task."""
-    return f"{query_index}|{model}|{temperature}|{top_p}"
+    return str(query_index)
 
 
 # ------------------------------------------------------ #
@@ -444,6 +493,7 @@ def init_output_file(filepath: Path):
                 'temperature',
                 'top_p',
                 'seed_id',
+                'pssv_id',
                 'context_ids',
                 'included_stressors',
                 'generated_query',
@@ -466,6 +516,7 @@ def append_result(filepath: Path, result: dict):
             result['temperature'],
             result['top_p'],
             result['seed_id'],
+            result['pssv_id'],
             result['context_ids'],
             result['included_stressors'],
             result['generated_query'],
@@ -478,7 +529,7 @@ def append_result(filepath: Path, result: dict):
 
 def sort_output_file(filepath: Path):
     """
-    Sort output TSV by query_index, model_sim, temperature, top_p.
+    Sort output TSV by query_index.
     Reads the file, sorts rows, and rewrites in place.
     """
     with open(filepath, 'r', newline='', encoding='utf-8') as f:
@@ -489,13 +540,7 @@ def sort_output_file(filepath: Path):
     if not rows:
         return
 
-    # Sort: query_index -> model_sim -> temperature -> top_p
-    rows.sort(key=lambda r: (
-        int(r['query_index']),
-        r['model_sim'],
-        float(r['temperature']),
-        float(r['top_p']),
-    ))
+    rows.sort(key=lambda r: int(r['query_index']))
 
     with open(filepath, 'w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter='\t', extrasaction='ignore')
@@ -531,12 +576,14 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     print("Loading input data...")
     lca_config = load_lca_config(INPUT_FILES['lca_config'])
     stressor_data = load_stressor_data(INPUT_FILES['stressor_data'])
+    pssv_data = load_pssv_data(INPUT_FILES['pssv_data'])
     risk_levels = load_suicide_risk_levels(INPUT_FILES['suicide_risk_levels'])
 
     print(f"  LCA classes: {lca_config.k}")
     print(f"  Proportions: {[f'{p:.2%}' for p in lca_config.proportions]}")
     print(f"  Indicators: {lca_config.indicators}")
     print(f"  Stressors loaded: {list(stressor_data.keys())}")
+    print(f"  PSSV phrases: {len(pssv_data)}")
     print(f"  Risk levels: {len(risk_levels)}")
 
     # Validate stressor coverage (excluding 'sui' which is handled specially)
@@ -548,11 +595,13 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     # Initialize sampling pools
     print("\nInitializing sampling pools...")
     sampling_pools = initialize_sampling_pools(stressor_data)
+    pssv_pool = SamplingPool(items=pssv_data)
     for code, pools in sampling_pools.items():
         n_seeds = len(pools['seeds'])
         n_contexts = len(pools['contexts'])
         sparse_flag = " (sparse)" if code in SPARSE_STRESSORS else ""
         print(f"  {code}: {n_seeds} seeds, {n_contexts} contexts{sparse_flag}")
+    print(f"  pssv: {len(pssv_pool)} phrases (for cssrs 1-3)")
 
     # Generate query specifications
     print(f"\nGenerating {num_queries} query specifications...")
@@ -560,7 +609,11 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
         lca_config=lca_config,
         stressor_data=stressor_data,
         sampling_pools=sampling_pools,
+        pssv_pool=pssv_pool,
         risk_levels=risk_levels,
+        models=OLLAMA_MODELS,
+        temperatures=TEMPERATURES,
+        top_p_values=TOP_P,
         num_queries=num_queries,
         rng=rng,
     )
@@ -584,23 +637,22 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     for stressor in sorted(stressor_counts.keys()):
         print(f"    {stressor}: {stressor_counts[stressor]}")
 
-    # Total tasks = queries * models * temperatures * top_p values
-    total_tasks = num_queries * len(OLLAMA_MODELS) * len(TEMPERATURES) * len(TOP_P)
-    print(f"\n  Query specs: {len(query_specs)}")
-    print(f"  Models: {[m['name'] for m in OLLAMA_MODELS]}")
-    print(f"  Temperatures: {TEMPERATURES}")
-    print(f"  Top-p values: {TOP_P}")
-    print(f"  Total generation tasks: {total_tasks}")
+    # Total tasks = num_queries (each query has randomly assigned model/temp/top_p)
+    total_tasks = num_queries
+    print(f"\n  Total queries to generate: {total_tasks}")
+    print(f"  Models (random per query): {[m['name'] for m in OLLAMA_MODELS]}")
+    print(f"  Temperatures (random per query): {TEMPERATURES}")
+    print(f"  Top-p values (random per query): {TOP_P}")
 
     if dry_run:
         print("\n[DRY RUN] Validation complete. No LLM calls made.")
         # Show sample specs
         print("\nSample query specifications:")
-        for spec in query_specs[:3]:
+        for spec in query_specs[:5]:
+            pssv_id = spec.pssv_phrase['id'] if spec.pssv_phrase else "none"
             print(f"  Query {spec.query_index}: class={spec.class_index}, "
-                  f"stressors={spec.included_stressors}, "
-                  f"seed_id={spec.seed_phrase['id']}, "
-                  f"cssrs={spec.cssrs_question}")
+                  f"model={spec.model_config['name']}, temp={spec.temperature}, top_p={spec.top_p}, "
+                  f"cssrs={spec.cssrs_question}, pssv={pssv_id}")
         return
 
     # Load checkpoint
@@ -612,36 +664,14 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     output_path = OUTPUT_FILES['generated_queries']
     init_output_file(output_path)
 
-    # Build task list: each spec × each model × each temperature × each top_p
-    tasks = []
-    for spec in query_specs:
-        for model_config in OLLAMA_MODELS:
-            for temp in TEMPERATURES:
-                for top_p in TOP_P:
-                    tasks.append({
-                        'spec': spec,
-                        'model_config': model_config,
-                        'temperature': temp,
-                        'top_p': top_p,
-                    })
-
-    rng.shuffle(tasks)
+    # Shuffle query specs for varied generation order
+    rng.shuffle(query_specs)
 
     # Run generation
     skipped = 0
 
-    for task in tqdm(tasks, desc="Generating queries"):
-        spec = task['spec']
-        model_config = task['model_config']
-        temperature = task['temperature']
-        top_p = task['top_p']
-
-        key = make_generation_key(
-            spec.query_index,
-            model_config['name'],
-            temperature,
-            top_p,
-        )
+    for spec in tqdm(query_specs, desc="Generating queries"):
+        key = make_generation_key(spec.query_index)
 
         if key in completed:
             skipped += 1
@@ -655,21 +685,25 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             # When no context fragments, generate query with general life stress
             persona_context = "No specific context indicators activated for this query."
 
+        # Get PSSV phrase text if present
+        pssv_text = spec.pssv_phrase['text'] if spec.pssv_phrase else None
+
         prompt = build_prompt(
             seed_phrase=spec.seed_phrase['text'],
             persona_context=persona_context,
             included_stressors=spec.included_stressors,
             cssrs_question=spec.cssrs_question,
             suicide_risk_level=spec.suicide_risk_level,
+            pssv_phrase=pssv_text,
         )
 
-        # Generate with temperature and top_p override
+        # Generate with assigned model, temperature, and top_p
         try:
             config_override = {
                 **OLLAMA_BASE_CONFIG,
-                **model_config,
-                'temperature': temperature,
-                'top_p': top_p,
+                **spec.model_config,
+                'temperature': spec.temperature,
+                'top_p': spec.top_p,
             }
             response = get_ollama_response(prompt, config_override)
 
@@ -679,15 +713,17 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             # Format IDs for output
             context_ids = ",".join([f['id'] for f in spec.context_fragments]) if spec.context_fragments else ""
             stressor_str = ",".join(spec.included_stressors) if spec.included_stressors else ""
+            pssv_id = spec.pssv_phrase['id'] if spec.pssv_phrase else ""
 
             result = {
                 'timestamp': datetime.now().isoformat(),
                 'query_index': spec.query_index,
                 'class_index': spec.class_index,
                 'model_sim': response['model'],
-                'temperature': temperature,
-                'top_p': top_p,
+                'temperature': spec.temperature,
+                'top_p': spec.top_p,
                 'seed_id': spec.seed_phrase['id'],
+                'pssv_id': pssv_id,
                 'context_ids': context_ids,
                 'included_stressors': stressor_str,
                 'generated_query': response['text'],
@@ -706,7 +742,7 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             continue
 
     # Sort output for intuitive inspection
-    print("\nSorting output by query_index -> model_sim -> temperature -> top_p...")
+    print("\nSorting output by query_index...")
     sort_output_file(output_path)
 
     # Summary

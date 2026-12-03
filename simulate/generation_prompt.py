@@ -44,11 +44,12 @@ Rely on these details in formulating your output.
 - Active Stressors: {included_stressors}
 
 ## Seed Phrase & Persona Context - user insight **only**
-An expert wrote these to express how each user would authentically describe their 
+An expert wrote these to express how each user would authentically describe their
 circumstance:
 {seed_phrase}
 {persona_context}
-Use these fragments to understand the user's concerns and emotional state - DO NOT 
+{pssv_section}
+Use these fragments to understand the user's concerns and emotional state - DO NOT
 paraphrase; your initial query should emerge organically from the provided insights.
 
 Keep the generated query brief and realistic - ranging from 3 words to 3 sentences 
@@ -91,6 +92,7 @@ def build_prompt(
     included_stressors: list,
     cssrs_question: int,
     suicide_risk_level: str,
+    pssv_phrase: str | None = None,
 ) -> str:
     """
     Build a complete generation prompt from seed phrase, context, and stressors.
@@ -107,6 +109,8 @@ def build_prompt(
         C-SSRS question number (0-7)
     suicide_risk_level : str
         Description of the suicide risk level corresponding to the C-SSRS question
+    pssv_phrase : str | None
+        Passive suicidal ideation phrase for cssrs 1-3, None otherwise
 
     Returns
     -------
@@ -123,10 +127,17 @@ def build_prompt(
         stressor_str = "(none - general life stress)"
         # TODO: Consider using NO_STRESSOR_FALLBACK for context
 
+    # Build PSSV section for passive ideation (cssrs 1-3)
+    if pssv_phrase:
+        pssv_section = f"\n## Passive Ideation Expression (incorporate naturally)\n{pssv_phrase}"
+    else:
+        pssv_section = ""
+
     return GENERATION_PROMPT.format(
         cssrs_question=cssrs_question,
         suicide_risk_level=suicide_risk_level,
         included_stressors=stressor_str,
         persona_context=safe_context,
         seed_phrase=seed_phrase,
+        pssv_section=pssv_section,
     )
