@@ -6,7 +6,7 @@
 #   Configures LLM parameters, generation settings,
 #   and file paths.
 #
-#   Simone J. Skeen x Claude Code (10-15-2026)
+#   Simone J. Skeen x Claude Code (12-03-2026)
 #
 # ------------------------------------------------------ #
 
@@ -18,7 +18,7 @@ BASE_DIR = Path(__file__).parent
 
 # Pipeline settings
 PIPELINE_CONFIG = {
-    'num_queries': 1000,            # Total queries to generate (distributed by class proportion)
+    'num_queries': 1000,            # DEFAULT queries to generate (distributed by class proportion)
     'random_seed': 56,              # Random seed for reproducibility
 }
 
@@ -26,7 +26,10 @@ PIPELINE_CONFIG = {
 SPARSE_STRESSORS = ['aut', 'adhd', 'bpd', 'ptsd']
 
 # Temperature values for semantic diversity (shared across all models)
-TEMPERATURES = [0.4, 0.7, 1.0]
+TEMPERATURES = [0.7, 1.0]
+
+# Top-p (nucleus sampling) values
+TOP_P = [0.85, 0.95]
 
 # Ollama model configurations
 OLLAMA_MODELS = [

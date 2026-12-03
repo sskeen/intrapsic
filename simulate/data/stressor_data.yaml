@@ -322,15 +322,6 @@ dbty:
     - id: C070
       text: "You witness the people around you building lives and thriving while yours is static. \"All I do is sleep and breathe and space out. I'm pathetic.\""
 
-sui:
-  name: "Suicidal ideation (acute)"
-  seed_phrases:
-    - id: S071
-      text: "PLACEHOLDER - awaiting data"
-  context_fragments:
-    - id: C071
-      text: "PLACEHOLDER - awaiting data"
-
 aut:
   name: "Autism"
   seed_phrases:

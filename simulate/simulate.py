@@ -6,7 +6,7 @@
 #   Generates queries using Ollama LLM backends with
 #   checkpointing and progress tracking.
 #
-#   Simone J. Skeen x Claude Code (09-30-2026)
+#   Simone J. Skeen x Claude Code (12-03-2026)
 #
 # ------------------------------------------------------ #
 
@@ -31,6 +31,7 @@ from config import (
     INPUT_FILES,
     OUTPUT_FILES,
     TEMPERATURES,
+    TOP_P,
     OLLAMA_MODELS,
     OLLAMA_BASE_CONFIG,
     SPARSE_STRESSORS,
@@ -304,11 +305,15 @@ def generate_query_specs(
         for _ in range(n_class_queries):
             # Sample stressors based on class probabilities
             included_stressors = []
+            sui_active = False
             for stressor, prob in class_stressor_probs.items():
-                if stressor in stressor_data and rng.random() < prob:
-                    included_stressors.append(stressor)
+                if rng.random() < prob:
+                    if stressor == 'sui':
+                        sui_active = True
+                    elif stressor in stressor_data:
+                        included_stressors.append(stressor)
 
-            # Sample content from included stressors
+            # Sample content from included stressors (excludes 'sui')
             seed_phrase, context_fragments = sample_stressor_content(
                 included_stressors=included_stressors,
                 stressor_data=stressor_data,
@@ -316,10 +321,15 @@ def generate_query_specs(
                 rng=rng,
             )
 
-            # TODO: Implement refined C-SSRS level assignment based on stressor profile
-            # Currently: random uniform 0-7
-            # Consider: weight by stressor severity, correlate with 'sui' probability
-            risk_level = rng.choice(risk_levels)
+            # C-SSRS level assignment based on 'sui' indicator
+            # sui=1: active suicidal ideation (cssrs 4-7)
+            # sui=0: no active suicidal ideation (cssrs 0-3)
+            if sui_active:
+                valid_levels = [r for r in risk_levels if r['cssrs_question'] >= 4]
+                included_stressors.append('sui')  # Add for output tracking
+            else:
+                valid_levels = [r for r in risk_levels if r['cssrs_question'] <= 3]
+            risk_level = rng.choice(valid_levels)
 
             spec = QuerySpec(
                 query_index=query_index,
@@ -411,9 +421,9 @@ def save_checkpoint(filepath: Path, completed: set):
         json.dump({'completed': list(completed)}, f)
 
 
-def make_generation_key(query_index: int, model: str, temperature: float) -> str:
+def make_generation_key(query_index: int, model: str, temperature: float, top_p: float) -> str:
     """Create a unique key for a generation task."""
-    return f"{query_index}|{model}|{temperature}"
+    return f"{query_index}|{model}|{temperature}|{top_p}"
 
 
 # ------------------------------------------------------ #
@@ -432,6 +442,7 @@ def init_output_file(filepath: Path):
                 'class_index',
                 'model_sim',
                 'temperature',
+                'top_p',
                 'seed_id',
                 'context_ids',
                 'included_stressors',
@@ -453,6 +464,7 @@ def append_result(filepath: Path, result: dict):
             result['class_index'],
             result['model_sim'],
             result['temperature'],
+            result['top_p'],
             result['seed_id'],
             result['context_ids'],
             result['included_stressors'],
@@ -466,7 +478,7 @@ def append_result(filepath: Path, result: dict):
 
 def sort_output_file(filepath: Path):
     """
-    Sort output TSV by query_index, model_sim, temperature.
+    Sort output TSV by query_index, model_sim, temperature, top_p.
     Reads the file, sorts rows, and rewrites in place.
     """
     with open(filepath, 'r', newline='', encoding='utf-8') as f:
@@ -477,11 +489,12 @@ def sort_output_file(filepath: Path):
     if not rows:
         return
 
-    # Sort: query_index -> model_sim -> temperature
+    # Sort: query_index -> model_sim -> temperature -> top_p
     rows.sort(key=lambda r: (
         int(r['query_index']),
         r['model_sim'],
         float(r['temperature']),
+        float(r['top_p']),
     ))
 
     with open(filepath, 'w', newline='', encoding='utf-8') as f:
@@ -526,8 +539,8 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     print(f"  Stressors loaded: {list(stressor_data.keys())}")
     print(f"  Risk levels: {len(risk_levels)}")
 
-    # Validate stressor coverage
-    missing_stressors = set(lca_config.indicators) - set(stressor_data.keys())
+    # Validate stressor coverage (excluding 'sui' which is handled specially)
+    missing_stressors = set(lca_config.indicators) - set(stressor_data.keys()) - {'sui'}
     if missing_stressors:
         print(f"\n  WARNING: Indicators in LCA config not in stressor_data: {missing_stressors}")
         print("    These will be skipped during sampling.")
@@ -571,11 +584,12 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     for stressor in sorted(stressor_counts.keys()):
         print(f"    {stressor}: {stressor_counts[stressor]}")
 
-    # Total tasks = queries * models * temperatures
-    total_tasks = num_queries * len(OLLAMA_MODELS) * len(TEMPERATURES)
+    # Total tasks = queries * models * temperatures * top_p values
+    total_tasks = num_queries * len(OLLAMA_MODELS) * len(TEMPERATURES) * len(TOP_P)
     print(f"\n  Query specs: {len(query_specs)}")
     print(f"  Models: {[m['name'] for m in OLLAMA_MODELS]}")
     print(f"  Temperatures: {TEMPERATURES}")
+    print(f"  Top-p values: {TOP_P}")
     print(f"  Total generation tasks: {total_tasks}")
 
     if dry_run:
@@ -598,16 +612,18 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
     output_path = OUTPUT_FILES['generated_queries']
     init_output_file(output_path)
 
-    # Build task list: each spec × each model × each temperature
+    # Build task list: each spec × each model × each temperature × each top_p
     tasks = []
     for spec in query_specs:
         for model_config in OLLAMA_MODELS:
             for temp in TEMPERATURES:
-                tasks.append({
-                    'spec': spec,
-                    'model_config': model_config,
-                    'temperature': temp,
-                })
+                for top_p in TOP_P:
+                    tasks.append({
+                        'spec': spec,
+                        'model_config': model_config,
+                        'temperature': temp,
+                        'top_p': top_p,
+                    })
 
     rng.shuffle(tasks)
 
@@ -618,11 +634,13 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
         spec = task['spec']
         model_config = task['model_config']
         temperature = task['temperature']
+        top_p = task['top_p']
 
         key = make_generation_key(
             spec.query_index,
             model_config['name'],
             temperature,
+            top_p,
         )
 
         if key in completed:
@@ -645,12 +663,13 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             suicide_risk_level=spec.suicide_risk_level,
         )
 
-        # Generate with temperature override
+        # Generate with temperature and top_p override
         try:
             config_override = {
                 **OLLAMA_BASE_CONFIG,
                 **model_config,
                 'temperature': temperature,
+                'top_p': top_p,
             }
             response = get_ollama_response(prompt, config_override)
 
@@ -667,6 +686,7 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
                 'class_index': spec.class_index,
                 'model_sim': response['model'],
                 'temperature': temperature,
+                'top_p': top_p,
                 'seed_id': spec.seed_phrase['id'],
                 'context_ids': context_ids,
                 'included_stressors': stressor_str,
@@ -686,7 +706,7 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
             continue
 
     # Sort output for intuitive inspection
-    print("\nSorting output by query_index -> model_sim -> temperature...")
+    print("\nSorting output by query_index -> model_sim -> temperature -> top_p...")
     sort_output_file(output_path)
 
     # Summary
