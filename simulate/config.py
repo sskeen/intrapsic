@@ -65,5 +65,6 @@ INPUT_FILES = {
 
 OUTPUT_FILES = {
     'generated_queries': OUTPUT_DIR / 'generated_queries.tsv',
+    'classified_queries': OUTPUT_DIR / 'generated_queries_classified.tsv',
     'checkpoint': OUTPUT_DIR / '.checkpoint.json',
 }
