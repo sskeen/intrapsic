@@ -11,7 +11,7 @@
 #       python classify_stressors.py --input path/to/queries.tsv
 #       python classify_stressors.py --dry-run
 #
-#   Simone J. Skeen x Claude Code (12-07-2026)
+#   Simone J. Skeen x Claude Code (12-08-2026)
 #
 # ------------------------------------------------------ #
 
@@ -134,11 +134,11 @@ def parse_classification_response(response_text: str) -> dict:
 #   Classification
 # ------------------------------------------------------ #
 
-def classify_query(client: OllamaClient, query_text: str) -> dict:
+def classify_query(client: OllamaClient, query_text: str, debug: bool = False) -> tuple[dict, str]:
     """
     Classify a single query for all stressors.
 
-    Returns dict mapping stressor codes to 0/1 labels.
+    Returns tuple of (labels dict, raw response text).
     """
     prompt = build_classification_prompt(query_text)
 
@@ -149,10 +149,15 @@ def classify_query(client: OllamaClient, query_text: str) -> dict:
             'temperature': CLASSIFIER_CONFIG['temperature'],
             'num_predict': CLASSIFIER_CONFIG['num_predict'],
         },
+        think=False,  # Disable thinking mode for direct JSON output
     )
 
-    response_text = response.get('response', '')
-    return parse_classification_response(response_text)
+    response_text = response.response or ''
+
+    if debug:
+        print(f"\n[DEBUG] Raw response:\n{response_text[:500]}")
+
+    return parse_classification_response(response_text), response_text
 
 
 # ------------------------------------------------------ #
@@ -178,6 +183,7 @@ def run_classifier(
     input_path: Path = None,
     output_path: Path = None,
     dry_run: bool = False,
+    debug: bool = False,
 ):
     """
     Run batch classification on generated queries.
@@ -227,6 +233,8 @@ def run_classifier(
 
     # Classify each query
     classified_rows = []
+    debug_count = 0
+    max_debug = 3  # Show first 3 responses in debug mode
 
     for row in tqdm(rows, desc="Classifying queries", dynamic_ncols=True):
         query_text = row.get('generated_query', '')
@@ -236,7 +244,13 @@ def run_classifier(
             labels = {code: 0 for code in INDICATOR_ORDER}
         else:
             try:
-                labels = classify_query(client, query_text)
+                show_debug = debug and debug_count < max_debug
+                if show_debug:
+                    tqdm.write(f"\n[DEBUG] Query {row.get('query_index', '?')}: {query_text[:100]}...")
+                labels, raw_response = classify_query(client, query_text, debug=show_debug)
+                if show_debug:
+                    tqdm.write(f"[DEBUG] Parsed labels: {labels}")
+                    debug_count += 1
             except Exception as e:
                 tqdm.write(f"Error classifying query {row.get('query_index', '?')}: {e}")
                 labels = {code: 0 for code in INDICATOR_ORDER}
@@ -293,10 +307,16 @@ if __name__ == '__main__':
         action='store_true',
         help='Show sample prompt without making LLM calls',
     )
+    parser.add_argument(
+        '--debug',
+        action='store_true',
+        help='Show raw model responses for first 3 queries',
+    )
 
     args = parser.parse_args()
     run_classifier(
         input_path=args.input,
         output_path=args.output,
         dry_run=args.dry_run,
+        debug=args.debug,
     )
