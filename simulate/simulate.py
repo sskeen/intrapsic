@@ -43,9 +43,35 @@ from llm_clients import get_ollama_response
 # ------------------------------------------------------ #
 #   Data Structures
 # ------------------------------------------------------ #
+#
+# This section defines the core data containers used throughout the pipeline.
+# We use Python's @dataclass decorator and NamedTuple to create lightweight,
+# self-documenting structures that bundle related data together. Think of these
+# as "blueprints" that specify what information each object should hold.
+#
+# WHY DATACLASSES?
+# A @dataclass automatically generates boilerplate code (like __init__ and __repr__)
+# so we can focus on defining *what* data we need rather than *how* to store it.
+# This makes the code more readable and less error-prone.
+
 
 class LCAConfig(NamedTuple):
-    """Configuration container for LCA-derived persona generation."""
+    """
+    Configuration container for LCA-derived persona generation.
+
+    HOW IT WORKS:
+    This immutable container holds the fitted LCA model parameters exported from
+    model_personae.ipynb. The pipeline uses these parameters to probabilistically
+    assign latent class memberships and sample stressors for each generated query.
+
+    FIELDS:
+    - k: Number of latent classes identified by the LCA model
+    - proportions: Class prevalences (must sum to 1.0); determines how many
+      queries are generated per class
+    - stressor_probs: K x J matrix of P(stressor=1 | class) probabilities;
+      used to probabilistically "activate" each stressor for a given class
+    - indicators: List of stressor codes (e.g., ['asp', 'dep', 'val', ...])
+    """
     k: int
     proportions: np.ndarray
     stressor_probs: np.ndarray  # P(stressor utterance | class)
@@ -57,7 +83,20 @@ class SamplingPool:
     """
     Pool for sampling without replacement.
 
-    When exhausted, automatically resets to full pool.
+    HOW IT WORKS:
+    When generating queries, we want variety - not the same seed phrase repeated.
+    This class maintains a pool of items (seed phrases or context fragments) and
+    removes each item after it's sampled. When all items have been used, the pool
+    automatically refills so generation can continue indefinitely.
+
+    WHY THIS MATTERS:
+    Without replacement sampling ensures diverse output. If we have 20 seed phrases
+    and generate 100 queries, each phrase appears roughly 5 times - but never twice
+    in a row (until the pool resets).
+
+    FIELDS:
+    - items: The complete set of items available for sampling
+    - available: Items remaining in the current sampling round
     """
     items: list = field(default_factory=list)
     available: list = field(default_factory=list)
@@ -79,7 +118,33 @@ class SamplingPool:
 
 @dataclass
 class QuerySpec:
-    """Specification for a single query to generate."""
+    """
+    Specification for a single query to generate.
+
+    HOW IT WORKS:
+    Before any LLM calls are made, we pre-compute a "spec" for each query that
+    bundles together everything needed: which stressors are active, what seed
+    phrase to use, the C-SSRS risk level, and which model/temperature to use.
+    This separation of planning from execution enables dry-runs and checkpointing.
+
+    WHY THIS MATTERS:
+    By defining all query parameters upfront, we can validate the distribution,
+    shuffle the generation order for variety, and resume interrupted runs without
+    regenerating specs. The spec acts as a reproducible "recipe" for each query.
+
+    FIELDS:
+    - query_index: Unique identifier (0 to num_queries-1)
+    - class_index: Assigned latent class (0 to k-1)
+    - included_stressors: List of stressor codes active for this query
+    - seed_phrase: First-person disclosure text to ground the query
+    - context_fragments: Second-person situational fragments for persona context
+    - pssv_phrase: Passive suicidal ideation phrase (for C-SSRS 1-3 only)
+    - cssrs_question: Suicide risk severity level (0-7)
+    - suicide_risk_level: Human-readable C-SSRS description
+    - model_config: Ollama model settings for this query
+    - temperature: Sampling temperature for semantic diversity
+    - top_p: Nucleus sampling parameter
+    """
     query_index: int
     class_index: int
     included_stressors: list
@@ -96,6 +161,17 @@ class QuerySpec:
 # ------------------------------------------------------ #
 #   Data Loading
 # ------------------------------------------------------ #
+#
+# This section handles loading and validating all input files required by the
+# pipeline. Each loader function reads from a specific file format (JSON or YAML)
+# and performs validation to catch configuration errors early, before generation.
+#
+# INPUT FILES:
+# - lca_config.json: LCA model parameters (exported from model_personae.ipynb)
+# - stressor_utterances.yaml: Seed phrases and context fragments per stressor
+# - passive_si_utterances.yaml: Passive suicidal ideation phrases (C-SSRS 1-3)
+# - cssrs_severity_ratings.yaml: C-SSRS risk level definitions (0-7)
+
 
 def load_lca_config(filepath: Path) -> LCAConfig:
     """
@@ -236,6 +312,17 @@ def load_pssv_data(filepath: Path) -> list[dict]:
 # ------------------------------------------------------ #
 #   Sampling Pool Initialization
 # ------------------------------------------------------ #
+#
+# This section creates SamplingPool objects for each stressor's seed phrases
+# and context fragments. By wrapping the raw YAML data in pools, we enable
+# without-replacement sampling that ensures diverse output across queries.
+#
+# HOW IT WORKS:
+# For each stressor (e.g., 'dep', 'asp'), we create two pools: one for seed
+# phrases (first-person disclosures) and one for context fragments (second-
+# person situational text). During generation, items are drawn from these
+# pools and removed until exhausted, then automatically refilled.
+
 
 def initialize_sampling_pools(stressor_data: dict) -> dict:
     """
@@ -263,6 +350,23 @@ def initialize_sampling_pools(stressor_data: dict) -> dict:
 # ------------------------------------------------------ #
 #   Query Spec Generation
 # ------------------------------------------------------ #
+#
+# This section implements the core sampling logic that translates LCA parameters
+# into concrete query specifications. It is the probabilistic heart of the
+# simulation pipeline.
+#
+# HOW IT WORKS:
+# 1. Distribute queries across latent classes according to LCA proportions
+# 2. For each query, probabilistically sample stressors using P(stressor|class)
+# 3. Sample seed phrases and context fragments from activated stressors
+# 4. Assign C-SSRS risk level based on 'sui' indicator (sui=1 -> levels 4-7)
+# 5. Randomly assign model, temperature, and top_p for semantic diversity
+#
+# WHY THIS MATTERS:
+# The LCA model identified latent subpopulations with distinct stressor profiles.
+# By sampling stressors according to these profiles, we generate queries that
+# reflect realistic co-occurrence patterns observed in the training data.
+
 
 def generate_query_specs(
     lca_config: LCAConfig,
@@ -452,6 +556,21 @@ def sample_stressor_content(
 # ------------------------------------------------------ #
 #   Checkpointing
 # ------------------------------------------------------ #
+#
+# This section provides fault-tolerant execution by tracking which queries have
+# been successfully generated. If the pipeline is interrupted (crash, timeout,
+# Ctrl+C), it can resume from where it left off rather than starting over.
+#
+# HOW IT WORKS:
+# After each successful generation, the query_index is added to a checkpoint
+# file (.checkpoint.json). On startup, the pipeline loads this file and skips
+# any queries already marked complete. When all queries finish, the checkpoint
+# file is automatically deleted.
+#
+# WHY THIS MATTERS:
+# LLM generation is slow and expensive. For large batches (1000+ queries),
+# checkpointing prevents losing hours of work to a network hiccup or timeout.
+
 
 def load_checkpoint(filepath: Path) -> set:
     """Load completed generation keys from checkpoint file."""
@@ -478,6 +597,21 @@ def make_generation_key(query_index: int) -> str:
 # ------------------------------------------------------ #
 #   Output Writing
 # ------------------------------------------------------ #
+#
+# This section handles writing generated queries to the output TSV file. Results
+# are appended incrementally (one row per query) rather than batched, ensuring
+# that completed work is preserved even if the pipeline crashes mid-run.
+#
+# OUTPUT FORMAT:
+# Tab-separated values (TSV) with columns for metadata (timestamp, model, params),
+# input tracking (seed_id, context_ids, included_stressors), and output (the
+# generated query text, token count, C-SSRS level). This format enables easy
+# downstream analysis in pandas or spreadsheet software.
+#
+# SORTING:
+# Queries are generated in shuffled order for variety, but the final output is
+# sorted by query_index for intuitive inspection.
+
 
 def init_output_file(filepath: Path):
     """Initialize output TSV with headers if it doesn't exist."""
@@ -553,6 +687,25 @@ def sort_output_file(filepath: Path):
 # ------------------------------------------------------ #
 #   Main Pipeline
 # ------------------------------------------------------ #
+#
+# This section orchestrates the complete query generation workflow. It ties
+# together all the components defined above: loading data, initializing pools,
+# generating specs, and executing LLM calls with checkpointing.
+#
+# EXECUTION FLOW:
+# 1. Load all input files and validate configuration
+# 2. Initialize sampling pools for stressor content
+# 3. Generate query specifications (the "plan" for what to generate)
+# 4. Load checkpoint to identify already-completed queries
+# 5. Shuffle specs and iterate, calling the LLM for each incomplete query
+# 6. Save results incrementally with checkpointing
+# 7. Sort final output and clean up checkpoint file
+#
+# DRY-RUN MODE:
+# With --dry-run, the pipeline validates all inputs and shows the planned
+# distribution without making any LLM calls. Useful for verifying configuration
+# before committing to a long generation run.
+
 
 def run_pipeline(dry_run: bool = False, num_queries: int = None):
     """
@@ -767,6 +920,15 @@ def run_pipeline(dry_run: bool = False, num_queries: int = None):
 # ------------------------------------------------------ #
 #   CLI Entry Point
 # ------------------------------------------------------ #
+#
+# This section defines the command-line interface for running the pipeline.
+# It parses arguments and calls run_pipeline() with the appropriate settings.
+#
+# USAGE:
+#   python simulate.py              # Generate default number of queries
+#   python simulate.py --dry-run    # Validate without LLM calls
+#   python simulate.py --num-queries 50  # Generate specific number
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
