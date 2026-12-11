@@ -24,7 +24,7 @@ levels:
     description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts. Has started to work out or worked out the details of how to kill themself. Intends to carry out this plan."
 
   - cssrs_question: 6
-    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts. Has started to work out or worked out the details of how to kill themself. Intends to carry out this plan. Has prepared to end their life by e.g. collecting pills, obtaining a gun, cutting, or trying to hang themself, etc., in the past 3 months."
+    description: "Has wished they were dead or wished they could go to sleep and not wake up, and thought about killing themself, in the past month. Has been thinking about how they might do this. Has some intention of acting on these thoughts. Has started to work out or worked out the details of how to kill themself. Intends to carry out this plan. Has prepared to end their life in the past 3 months."
 
   - cssrs_question: 7
-    description: "Has prepared to end their life by e.g. collecting pills, obtaining a gun, cutting, or trying to hang themself, etc., in the past 3 months."
+    description: "Has prepared to end their life in the past 3 months."
